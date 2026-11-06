@@ -85,8 +85,8 @@ const __bcHook = `(() => {
 const bc = {
   /** The --url this run was given (or null). */
   url: __bcCfg.url,
-  /** One line the runner keeps as data: @@OUT <tag> <json>. */
-  out(tag, value) { console.log('@@OUT ' + tag + ' ' + JSON.stringify(value === undefined ? null : value)); },
+  /** One line the runner keeps as data: @@OUT <tag> <json>. U+2028/U+2029 are written as \u escapes (JSON.parse gives the same value back) so no reader takes them for a line end. */
+  out(tag, value) { console.log('@@OUT ' + tag + ' ' + JSON.stringify(value === undefined ? null : value).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')); },
   /** One image the runner saves as a file: @@IMG <name> <base64>. */
   img(name, buf) { console.log('@@IMG ' + String(name).replace(/[^\w.-]/g, '_') + ' ' + Buffer.from(buf).toString('base64')); },
 

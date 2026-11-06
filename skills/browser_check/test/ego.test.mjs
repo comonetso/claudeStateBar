@@ -38,6 +38,20 @@ test('ego: collect turns @@IMG into files, @@OUT into data, the rest into a reda
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('ego: a value holding U+2028/U+2029 survives bc.out and collect (2026-11-06: a page text with U+2028 lost its whole @@OUT line)', () => {
+  const ls = String.fromCharCode(0x2028); const ps = String.fromCharCode(0x2029);
+  const value = { text: 'a' + ls + 'b' + ps + 'c', n: 1 };
+  // reader: a raw U+2028 inside the line (what an older prelude or a hand-made console.log sends)
+  const raw = collect('@@OUT R ' + JSON.stringify(value), tmpdir());
+  assert.deepEqual(raw.outs.R, [value]); assert.equal(raw.tail.length, 0);
+  // writer: the prelude's own bc.out line, run as written
+  const m = /\n  out\(tag, value\) \{ (console\.log\(.*\)); \},/.exec(prelude);
+  assert.ok(m, 'bc.out not found in prelude');
+  const said = []; new Function('tag', 'value', 'console', m[1])('R', value, { log: (s) => said.push(s) });
+  assert.equal(said.length, 1); assert.ok(!said[0].includes(ls) && !said[0].includes(ps), 'raw separator left in the line');
+  assert.deepEqual(collect(said[0], tmpdir()).outs.R, [value]);
+});
+
 test('ego: ssh keeps one master connection and never prompts', () => {
   const a = sshArgs('MyPC', '"entry.cmd" 300000', { controlDir: '/tmp/bc' });
   assert.ok(a.includes('BatchMode=yes')); assert.ok(a.includes('ControlMaster=auto')); assert.ok(a.some((x) => x.startsWith('ControlPath=')));

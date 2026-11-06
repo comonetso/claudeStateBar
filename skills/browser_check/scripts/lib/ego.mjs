@@ -91,7 +91,8 @@ export function collect(stdout, outDir) {
   for (const l of String(stdout).split(/\r?\n/)) {
     const im = /^@@IMG (\S+) (\S+)$/.exec(l);
     if (im) { mkdirSync(outDir, { recursive: true }); const f = join(outDir, im[1]); writeFileSync(f, Buffer.from(im[2], 'base64')); images.push(f); continue; }
-    const o = /^@@OUT (\S+) (.*)$/.exec(l);
+    // `s`: a value can hold U+2028/U+2029 (JSON.stringify leaves them raw) and a plain `.` stops at them — the whole line was lost
+    const o = /^@@OUT (\S+) (.*)$/s.exec(l);
     if (o) { let v; try { v = JSON.parse(o[2]); } catch { v = o[2]; } (outs[o[1]] = outs[o[1]] || []).push(v); continue; }
     if (l.trim()) lines.push(redactText(l).replace(/\x1b\[[0-9;]*m/g, ''));
   }
