@@ -35,6 +35,14 @@ public class BcEgoWin {
 }
 "@
 function EgoPids { $s = New-Object 'System.Collections.Generic.HashSet[uint32]'; Get-Process ego -ErrorAction SilentlyContinue | ForEach-Object { [void]$s.Add([uint32]$_.Id) }; return ,$s }
+# taskkill writes to stderr when it cannot do what it was asked (an ego that no longer answers can only be stopped
+# with /F; a PID that is already gone). In Windows PowerShell 5.1 with $ErrorActionPreference = 'Stop', a native
+# command's stderr redirected with 2>&1 becomes a terminating error, so the polite stop threw and the forced stop was
+# never reached (measured 2026-11-17: five restarts of a hung ego failed in 1-2 s each). Errors are relaxed here only.
+function TaskKill([string[]]$TkArgs) {
+  $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { & taskkill.exe @TkArgs 2>&1 | Out-Null } catch { } finally { $ErrorActionPreference = $old }
+}
 function State {
   $pids = EgoPids
   $wins = [BcEgoWin]::Windows($pids)
@@ -58,12 +66,12 @@ if ($Action -eq 'restart') {
   $stopped = 'not-running'
   if ($procs.Count -gt 0) {
     $stopped = 'closed'
-    foreach ($m in $main) { & taskkill.exe /PID $m.ProcessId 2>&1 | Out-Null }
+    foreach ($m in $main) { TaskKill @('/PID', [string]$m.ProcessId) }
     $sw = [Diagnostics.Stopwatch]::StartNew()
     while ($sw.ElapsedMilliseconds -lt 8000 -and @(Get-Process ego -ErrorAction SilentlyContinue).Count -gt 0) { Start-Sleep -Milliseconds 200 }
     if (@(Get-Process ego -ErrorAction SilentlyContinue).Count -gt 0) {
       $stopped = 'forced'
-      foreach ($m in $main) { & taskkill.exe /F /T /PID $m.ProcessId 2>&1 | Out-Null }
+      foreach ($m in $main) { TaskKill @('/F', '/T', '/PID', [string]$m.ProcessId) }
       $sw.Restart()
       while ($sw.ElapsedMilliseconds -lt 10000 -and @(Get-Process ego -ErrorAction SilentlyContinue).Count -gt 0) { Start-Sleep -Milliseconds 200 }
     }

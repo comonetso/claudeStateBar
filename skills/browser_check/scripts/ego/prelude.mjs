@@ -48,7 +48,9 @@ const __bcWrap = (obj) => {
   proto.__bcWrapped = true;
 };
 const __bcWrapPage = (p) => { __bcWrap(p); try { __bcWrap(p.keyboard); __bcWrap(p.mouse); } catch { /* not a full page handle */ } };
-try { const __origTask = globalThis.taskSpace; if (typeof __origTask === 'function') globalThis.taskSpace = async (...a) => { const t = await __origTask(...a); __bcWrap(t); try { __bcWrapPage(t.page('p1')); } catch { /* no p1 */ } return t; }; } catch { /* read-only global — bc.run still wraps */ }
+// Each opened space is reported as one @@OUT BC_SPACE line: when a run hangs and the PC relay has to stop it, the relay
+// closes exactly these spaces once ego answers again, instead of leaving one more space behind per retry (2026-11-17).
+try { const __origTask = globalThis.taskSpace; if (typeof __origTask === 'function') globalThis.taskSpace = async (...a) => { const t = await __origTask(...a); try { console.log('@@OUT BC_SPACE ' + JSON.stringify(String((t && t.name) || a[0] || ''))); } catch { /* report only */ } __bcWrap(t); try { __bcWrapPage(t.page('p1')); } catch { /* no p1 */ } return t; }; } catch { /* read-only global — bc.run still wraps */ }
 
 // In-page hooks, installed before the page's own scripts on every document (Page.addScriptToEvaluateOnNewDocument)
 // and once into the current document. __bcInflight counts fetch/XHR still open inside the page,
@@ -222,6 +224,26 @@ const bc = {
   },
 
   /**
+   * Dismiss a JavaScript dialog still open on any of these pages and report it (DIALOG_DISMISSED). An open dialog — a
+   * "[session ended]" alert after a logout, a confirm a click raised — makes every page.evaluate fail at once, so settle
+   * never read the page and the space was left open: 24 spaces in one evening (2026-11-17). Dismiss = cancel: a confirm
+   * answers false, so what it asked about does not happen. bc.finish calls this first; `look` does the same per step.
+   */
+  async dismissDialogs(task, pages) {
+    const found = [];
+    for (const p of pages) {
+      try {
+        const inf = await p.info();
+        if (!inf || !inf.dialog) continue;
+        const d = typeof inf.dialog === 'object' ? inf.dialog : { message: inf.dialog };
+        const item = { space: task.name, page: p.label, dialog: { type: d.type || null, message: String(d.message ?? '').slice(0, 200), url: d.url || null }, dismissed: await p.dismissDialog() };
+        bc.out('DIALOG_DISMISSED', item); found.push(item);
+      } catch { /* a page it cannot read — settle reports it */ }
+    }
+    return found;
+  },
+
+  /**
    * Close the task space only after the page settles; otherwise leave it open and say so.
    * A page that never settles with only read requests open (no POST/PUT/… in flight) is blanked first, then closed:
    * live pages keep a GET waiting forever — a long poll held open for the next event — so every space that looked at
@@ -233,7 +255,8 @@ const bc = {
     __bcClosing = true;
     let pages = page ? [page] : [];
     try { await bc.popups(task); pages = page ? [page, ...(await bc.otherPages(task, page))] : await task.pages(); } catch { /* the first page alone */ }
-    const states = await Promise.all(pages.map(async (p) => ({ p, st: await bc.settle(p) })));
+    await bc.dismissDialogs(task, pages);
+    const states =await Promise.all(pages.map(async (p) => ({ p, st: await bc.settle(p) })));
     let cut = null;
     for (const { p, st } of states) {
       if (!st.settled && st.s && st.s.w === 0) {

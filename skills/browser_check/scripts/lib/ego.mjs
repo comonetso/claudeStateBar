@@ -93,7 +93,7 @@ export function collect(stdout, outDir) {
     if (im) { mkdirSync(outDir, { recursive: true }); const f = join(outDir, im[1]); writeFileSync(f, Buffer.from(im[2], 'base64')); images.push(f); continue; }
     // `s`: a value can hold U+2028/U+2029 (JSON.stringify leaves them raw) and a plain `.` stops at them — the whole line was lost
     const o = /^@@OUT (\S+) (.*)$/s.exec(l);
-    if (o) { let v; try { v = JSON.parse(o[2]); } catch { v = o[2]; } (outs[o[1]] = outs[o[1]] || []).push(v); continue; }
+    if (o) { if (o[1] === 'BC_SPACE') continue; /* for the PC relay's cleanup, not a result */ let v; try { v = JSON.parse(o[2]); } catch { v = o[2]; } (outs[o[1]] = outs[o[1]] || []).push(v); continue; }
     if (l.trim()) lines.push(redactText(l).replace(/\x1b\[[0-9;]*m/g, ''));
   }
   return { images, outs, tail: lines.slice(-60) };
