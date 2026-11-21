@@ -6,6 +6,10 @@ const CODE_HINTS = [
   ['EGO_TASK_SPACE_USER_IN_CONTROL', 'the user has taken this task space over — stop here and report; do not retry and do not claim it back (EGO_TASK_SPACE_USER_IN_CONTROL)'],
   ['EGO_TASK_SPACE_INACTIVE', 'this task space has ended, through task.finish() or by the user — a hard stop: do not retry and do not take it back (EGO_TASK_SPACE_INACTIVE)'],
   ['EGO_PAGE_UNRESPONSIVE', "the page did not answer: a navigation that never committed, or a hung tab (EGO_PAGE_UNRESPONSIVE) — try page.cdp('Page.stopLoading') or task.newPage() in the same space, not a new space"],
+  // ego 0.6.3.12 (changelog 2026-11-12): evaluate() before a navigation commits returns this and ego stops that navigation
+  ['EGO_PAGE_EVALUATION_TIMED_OUT', 'page code ran before the navigation committed, so ego stopped that navigation (EGO_PAGE_EVALUATION_TIMED_OUT) — wait for the page (page.waitForLoadState(), or --wait <selector> in look) and run it again, or give goto a longer timeout'],
+  // same build: a click whose target cannot be brought into the viewport (ego scrolls it to the centre first) throws this, retryable
+  ['ElementResolutionError', 'the click target could not be brought into the viewport (ElementResolutionError — ego scrolls it to the centre first, then gives up) — retry once; if it repeats, the element is covered or inside a panel that scrolls on its own: scroll that panel or pick another selector'],
   ['EGO_PAGE_DIALOG_OPENED', 'a JavaScript dialog is blocking the page (EGO_PAGE_DIALOG_OPENED) — page.dismissDialog(); page.acceptDialog() only if accepting was approved'],
   ['EGO_PAGE_BUDGET_REACHED', 'this task space has reached its page limit (EGO_PAGE_BUDGET_REACHED) — close pages you no longer need with page.close()'],
   ['EGO_FILE_CHOOSER_OPENED', 'a click opened a file chooser, which ego cancelled (EGO_FILE_CHOOSER_OPENED) — use setInputFiles, or page.waitForFileChooser() before the click when the input is created on the fly'],

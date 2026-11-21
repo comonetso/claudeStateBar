@@ -279,10 +279,12 @@ const bc = {
 
   /**
    * A capture that also works while the ego window is minimized or closed with X:
-   * 1. page.screenshot — refused by the browser itself while minimized ("Cannot capture a screenshot while the
-   *    window is minimized", chrome.dll), and times out in a never-painted hidden window;
-   * 2. screencast — keeps painting while minimized; frames are acked and the last one after a short wait is used,
-   *    because the first frame can be the one painted before the latest change (measured 2026-10-21);
+   * 1. page.screenshot — works while minimized since ego 0.6.3.12 (0.1 s, measured 2026-11-21 on 0.6.3.17; before,
+   *    chrome.dll refused it: "Cannot capture a screenshot while the window is minimized"), and still times out in a
+   *    never-painted hidden window (every ego window closed with X);
+   * 2. screencast — keeps painting while minimized; the frame after a short wait is used, because the first frame can
+   *    be the one painted before the latest change (measured 2026-10-21) — see bc.__cast for frames ego no longer lets
+   *    us ack;
    * 3. no frame after a timeout = every ego window was closed with X (ego hides them and stops painting): reopen the
    *    ego window and minimize it at once (2026-10-21), then screencast again. A refusal for another
    *    reason ("Cannot capture this page." — DRM content since 0.6.1.9) is not a window problem, so nothing is reopened.
@@ -339,14 +341,39 @@ const bc = {
     }
   },
   async __guardTime(p, ms) { let t; try { return await Promise.race([p, new Promise((_, j) => { t = setTimeout(() => j(new Error('timeout ' + ms + 'ms')), ms); })]); } finally { clearTimeout(t); } },
+  /**
+   * Screencast frames for bc.shot. ego 0.6.3.12 (changelog 2026-11-12) refuses any page.cdp params that carry a
+   * sessionId (Target.* aside) so a command never runs in the wrong session — and Page.screencastFrameAck names its
+   * frame with exactly that key, so frames can no longer be acked (measured 2026-11-21 on 0.6.3.17: "does not take
+   * sessionId in params"; before this, the throw stopped the whole script). Without an ack Chromium sends one frame
+   * and waits, and that frame can predate the latest paint (2026-10-21), so after settleMs the screencast is restarted
+   * once and its first frame is used. Ack is tried once per run and dropped after the refusal.
+   */
   async __cast(page, { waitMs = 3000, settleMs = 600 } = {}) {
-    let last = null; let firstAt = 0;
-    const pull = async () => { for (const e of await bc.events(page, { keep: (x) => x.method !== 'Page.screencastFrame' })) if (e.method === 'Page.screencastFrame') { last = e.params.data; if (!firstAt) firstAt = Date.now(); await page.cdp('Page.screencastFrameAck', { sessionId: e.params.sessionId }, { timeout: 3000 }); } };
-    await page.cdp('Page.startScreencast', { format: 'png', everyNthFrame: 1 }, { timeout: 5000 });
+    let last = null; let firstAt = 0; let frames = 0;
+    const pull = async () => {
+      for (const e of await bc.events(page, { keep: (x) => x.method !== 'Page.screencastFrame' })) if (e.method === 'Page.screencastFrame') {
+        last = e.params.data; frames++; if (!firstAt) firstAt = Date.now();
+        if (bc.__ackRefused) continue;
+        try { await page.cdp('Page.screencastFrameAck', { sessionId: e.params.sessionId }, { timeout: 3000 }); }
+        catch (err) { if (/does not take sessionId/i.test(String(err && err.message || err))) bc.__ackRefused = true; else throw err; }
+      }
+    };
+    const start = () => page.cdp('Page.startScreencast', { format: 'png', everyNthFrame: 1 }, { timeout: 5000 });
+    const stop = async () => { try { await page.cdp('Page.stopScreencast', {}, { timeout: 5000 }); } catch { /* page gone */ } };
+    await start();
     try {
-      const t0 = Date.now();
-      while (Date.now() - t0 < waitMs) { await pull(); if (firstAt && Date.now() - firstAt >= settleMs) break; await page.waitForTimeout(100); }
-    } finally { try { await page.cdp('Page.stopScreencast', {}, { timeout: 5000 }); } catch { /* page gone */ } }
+      const t0 = Date.now(); let restartedAt = 0; let before = 0;
+      while (Date.now() - t0 < waitMs) {
+        await pull();
+        if (restartedAt) { if (frames > before || Date.now() - restartedAt >= settleMs * 2) break; }
+        else if (firstAt && Date.now() - firstAt >= settleMs) {
+          if (!bc.__ackRefused) break;
+          await stop(); before = frames; await start(); restartedAt = Date.now();
+        }
+        await page.waitForTimeout(100);
+      }
+    } finally { await stop(); }
     return last;
   },
 
