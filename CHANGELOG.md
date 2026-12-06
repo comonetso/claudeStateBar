@@ -90,6 +90,16 @@ rule does not apply to it. As before, every such turn needs the user's approval 
 and it cannot be combined with `net: yes`. When a consult or review finishes, the report now suggests
 this follow-up instead of a new edit request. Edit cases work as before.
 
+codex-rescue 1.18.5 (2026-12-06) recommends Codex's latest model before a run. The model question put
+the machine's Codex setting first as the recommendation, and that setting had stayed on a
+previous-generation model, so the recommendation kept being an old one; the other choices were picked
+by Claude from the models' descriptions, and an example in the instructions could pull in an old name.
+The status script now fixes the four choices itself: Codex's official default model first, your own
+setting second when it differs (marked as previous generation when it is), then the most capable and
+the fast, affordable model, leaving out every model whose description starts with "Previous
+generation" or "Legacy". The reasoning level still starts from your setting, or from the first model's
+own default when that model does not offer it. `--json` output gains a `buttons` field.
+
 ## [1.17.2] - 2026-10-22
 
 The workflow, background-task, Codex progress and Codex chat panels are now tabs of one panel, Claude
