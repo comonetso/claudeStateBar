@@ -413,8 +413,10 @@ function buttonSlots(models, cfg) {
         slots.push({ id: modelId(m), role, olderGen: isOlderGen(m), description: m.description || '' });
     };
     add(def, 'codex-default');
+    // 설정값은 최신 세대일 때만 둘째 칸에 — 이전 세대면 올리지 않는다(12-06 사용자: 6.2 옆의 6.1 을 실수로 누른다). "Other" 로는 고를 수 있다
     const cfgInfo = cfg && cfg.model ? models.find((m) => modelId(m) === cfg.model) : null;
-    add(cfgInfo, 'your-config');
+    const cfgDropped = cfgInfo && (cfgInfo.hidden || isRetiring(cfgInfo) || isOlderGen(cfgInfo)) ? modelId(cfgInfo) : null;
+    if (!cfgDropped) add(cfgInfo, 'your-config');
     add(fresh.find((m) => MOST_CAPABLE.test(m.description || '')), 'most-capable');
     add(fresh.find((m) => AFFORDABLE.test(m.description || '')), 'fast-affordable');
     for (const m of fresh) add(m, 'latest');
@@ -424,7 +426,7 @@ function buttonSlots(models, cfg) {
     const effort = want && (!supported.length || supported.includes(want))
         ? { level: want, from: 'your-config' }
         : { level: def.defaultReasoningEffort || null, from: 'model-default', unsupported: want || null };
-    return { slots, effort };
+    return { slots, effort, droppedConfig: cfgDropped };
 }
 
 function render(o, st, hist) {
@@ -479,9 +481,10 @@ function render(o, st, hist) {
             for (const [name, d] of effortDesc) L.push(`  - ${name}: ${d}`);
         }
         // 12-06 — 모델 질문은 이 네 칸을 이 순서로 그대로 쓴다(preflight.md ②)
-        const { slots, effort } = buttonSlots(models, cfg);
+        const { slots, effort, droppedConfig } = buttonSlots(models, cfg);
         if (slots.length) {
             L.push('model button slots (fill the model question with exactly these, in this order):');
+            if (droppedConfig) L.push(`  (your Codex config ${droppedConfig} is previous generation — left out of the buttons; it can still be typed in "Other")`);
             const tag = { 'codex-default': 'Codex default (latest)', 'your-config': 'your Codex config', 'most-capable': 'most capable', 'fast-affordable': 'fast, affordable', latest: 'latest' };
             slots.forEach((s, i) => {
                 const label = `${tag[s.role]}${s.olderGen ? ' · previous generation' : ''}`;

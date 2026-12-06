@@ -28,7 +28,7 @@ Just say what you want. It reads intent rather than fixed keywords.
 
 One answer isn't the end of it. After reviewing the reply you can ask again, and if Claude read the problem too narrowly Codex will correct that — up to eleven turns.
 
-Before each run Claude asks which model and reasoning level to use. Codex's official default model, always the latest, comes first; your own Codex setting comes next when it differs, and previous-generation models are not offered. The reasoning level starts from your Codex setting. A follow-up runs on what you pick, even when the conversation began on another model, and the finished report shows the model and reasoning level the turn actually ran on, read from Codex's own record of that turn.
+Before each run Claude asks which model and reasoning level to use. Codex's official default model, always the latest, comes first; your own Codex setting comes next when it differs and is not previous generation, and previous-generation models are not offered (type one in "Other" if you really want it). The reasoning level starts from your Codex setting. A follow-up runs on what you pick, even when the conversation began on another model, and the finished report shows the model and reasoning level the turn actually ran on, read from Codex's own record of that turn.
 
 ## You can cut in while it's running
 
