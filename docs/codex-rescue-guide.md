@@ -208,10 +208,13 @@ run used over the last three weeks, broken down by model and effort. For the las
 shows what the task was, how long it took and how many tool calls it made.
 
 Claude then asks **the model, the reasoning effort and how deep to dig, all at once** (2026-09-30).
-For the model and the effort, **your current Codex setting is the first choice** and the recommended
-one. The other choices are picked by the descriptions Codex gives them: for the model, the latest
-general-purpose one, the one meant for the most demanding work and the fast, affordable one; for the
-effort, one step below your setting, one step above and two below. `ultra` is never offered as a
+For the model, **Codex's official default model, always the latest, is the first choice** and the
+recommended one (1.18.5). Your current Codex setting comes second when it differs, marked as previous
+generation when it is. The other two are the one meant for the most demanding work and the fast,
+affordable one; a model whose description Codex starts with "Previous generation" or "Legacy" is never
+offered. The query script fixes these four and Claude uses them as they are. For the effort, **your
+current Codex setting is the first choice** (or the first model's own default when it doesn't offer
+that level), then one step below your setting, one step above and two below. `ultra` is never offered as a
 choice, so type it in if you want it. For the depth (shallow, normal or deep), Claude looks at the
 task, recommends one and says why in a line. The depth you pick goes into the request and sets how far
 Codex digs. The old "narrow the investigation" choice is now "shallow".
