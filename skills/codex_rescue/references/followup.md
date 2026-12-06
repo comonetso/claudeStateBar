@@ -16,15 +16,16 @@ Same detached launch as turn 1 (SKILL.md §3). The command time limit (30 minute
 - Do §2-1 (preflight.md) before sending — model · reasoning · depth, every turn. Prefix `CR_MODEL` and `CR_EFFORT` with the two values chosen for this turn — **both, even when they equal Codex's config**: a value left out keeps what this conversation last ran on, not the config (preflight.md ④). Put the chosen depth's section into the follow-up file (template below).
 - Write the follow-up file first (template below). `turn:` is the response's `turns` + 1 — `send.sh` refuses a wrong value.
 - 🔴 **Never pass the follow-up text as an argument.** Write it in the file.
-- Codex only **reads** in this turn (read-only is fixed). `send.sh` appends the turn to the response document.
+- Codex only **reads** in this turn (read-only is fixed) — unless the follow-up has `edit: yes` (the exception below). `send.sh` appends the turn to the response document.
 - 🔴 **Never put the `## 형식 검증` block in a follow-up file.** Read-only means Codex can't write the model and reports it unchecked (2026-10-29, a Mesa case). Launch a new CONSULT alongside instead (consult.md §2-2).
 - 🔴 **Never run a follow-up file through the request path** (as a RESUME). Both point to the same `response_path`, so every check passes, Codex runs with workspace-write and **overwrites the whole response document** — turn 1 and your review with it, N turns of conversation at once. `send.sh` blocks it both ways, but never send it that way.
-- **Exception — more edits on an EDIT case.** Only when the original request is `mode: edit` and the follow-up frontmatter has **`edit: yes`** does Codex continue the same conversation and edit code.
+- **Exception — edits in the same conversation.** When the follow-up frontmatter has **`edit: yes`**, Codex continues the same conversation and edits code. The original request may be an EDIT, a CONSULT or a REVIEW case (CONSULT and REVIEW since 2026-12-06, user decision — a new EDIT request is a new conversation and loses the analysis Codex already did).
+  - 🔴 **To have Codex apply a CONSULT or REVIEW result, use this — not a new EDIT request.** The same conversation keeps what Codex read and concluded; a new request starts from nothing and costs the investigation again. Write a new EDIT request only when the conversation can't be resumed (its thread was cleaned up — see the cleanup note above) or the fix is unrelated to that analysis.
   - 🔴 **The EDIT gate applies every turn.** Turn 1's approval doesn't carry over — confirm with the user again and launch `CR_CONFIRMED=1 CR_ALLOW_EDIT=1 CR_LIVE_STEER=1 node … --followup <file>`. Without `CR_ALLOW_EDIT`, `send.sh` refuses
   - Under "이번 턴에 묻는 것", write **what to fix** (target files, expected behaviour)
   - Partial saves go to a per-turn edit record `docs/codex_rescue/<stamp>_edit<N>_<slug>.md`; `send.sh` still appends to the response document and moves the edit record under that turn at the end
   - Afterwards **check the actual changes yourself with `git diff`**, then review (same as a turn-1 EDIT)
-  - `edit: yes` on a CONSULT or REVIEW case is refused. To have Codex apply those results, write a new EDIT request
+  - On a CONSULT or REVIEW case `send.sh` tells Codex that turn 1 was analysis-only and that the user approved edits from this turn, so the earlier "do not write files" no longer holds for this turn. `edit: yes` can't be combined with `net: yes`
   - This turn can be steered as well (`CR_LIVE_STEER=1`); files already changed aren't undone
 - Codex **reads your previous `## Claude 검토` directly** — the follow-up is only as good as that review. **Your review is the next turn's input.**
 - When the answer comes, review it as in results.md §9, re-score the gate, and go back to the end table (results.md §10) to decide whether to end or ask once more.
@@ -47,7 +48,7 @@ Write `docs/codex_rescue/<stamp>_followup<N>_<slug>.md`. 🔴 **Use the original
 
 The `## 조사 깊이` section takes the block from request-template.md "조사 깊이 문안". A follow-up has no source table and its gate table sits above, so in **얕게** write `우선 볼 원본: <1~2개>` and `완료 게이트는 이 범위에서 …` (drop "위 표에서" and "아래").
 
-For more edits on an EDIT case only, add one line `edit: yes` to the frontmatter, drop the sentence "너는 파일을 쓰지 않는다" from "## 이 턴의 성격", and write the **target files and expected behaviour** under "## 이번 턴에 묻는 것". Run it only after the user confirms, with `CR_ALLOW_EDIT=1`.
+To have Codex edit in this turn (an EDIT, CONSULT or REVIEW case), add one line `edit: yes` to the frontmatter, drop the sentence "너는 파일을 쓰지 않는다" from "## 이 턴의 성격", and write the **target files and expected behaviour** under "## 이번 턴에 묻는 것". Run it only after the user confirms, with `CR_ALLOW_EDIT=1`.
 
 ```markdown
 ---

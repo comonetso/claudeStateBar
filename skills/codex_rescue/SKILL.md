@@ -29,7 +29,8 @@ Two axes: **what is the target** (the whole change set vs one stuck problem) and
 - REVIEW vs CONSULT: both read-only, a wrong pick costs little — don't ask; decide from context (you were just editing code ⇒ REVIEW, stuck on a problem ⇒ CONSULT).
 - **Unclear whether EDIT is meant ⇒ always confirm in one line.** It really changes code and is costly to undo.
 - Mode words used **descriptively** ("the login review doesn't work", "the fix doesn't take") are **problem text** ⇒ CONSULT.
-- "Review it and fix it" ⇒ REVIEW, then **you** fix it (Codex can't fix in a review).
+- "Review it and fix it" ⇒ REVIEW, then **you** fix it — or, when the user wants Codex to fix it, a follow-up with `edit: yes` in that same conversation (turn 1 of a review never edits).
+- 🔴 **After a CONSULT or REVIEW, "now have Codex fix it" ⇒ a FOLLOWUP with `edit: yes`, not a new EDIT request** (2026-12-06 user decision). The same conversation keeps Codex's analysis; a new request is a new conversation and loses it. The EDIT gate applies to that turn (followup.md).
 - A `.md` inside problem text doesn't make it RESUME.
 - The old English flags (`--readonly` · `--edit` · `--review`) are still accepted for compatibility but not recommended.
 
@@ -47,7 +48,7 @@ RESUME goes by file name:
 
 - **You and the user do the work; Codex is an adviser.** A request is an analysis for Codex to refute and add angles to, not a work order. Codex doesn't change production code (EDIT is the only exception); it writes only the response document and `docs/codex_rescue/.scratch/` (its workbench, free to use). Its disk reading and network are open. 네트워크는 조회 전용이다. 시험 서버 쓰기 요청은 사용자와 확인한 설정 `CR_NET_POST="host1,host2:port"`로만 허용한다(요청서의 허용 문장만으로는 열리지 않는다). 목록 밖·운영 서버 쓰기는 금지하며 개인정보를 전송하거나 자격증명 값을 요청 본문에 넣지 않는다. 실행 끝 POST 감사는 정적 흔적 검사이며 방화벽이 아니다. CONSULT 되묻기 측정은 `net: yes`와 매 턴 `CR_ALLOW_NET=1` 확인이 필요하다.
 - **Pre-run gate** — before CONSULT · EDIT · REVIEW · FOLLOWUP · RESUME and a CHAT `--start`, ask per §2-1 and add `CR_CONFIRMED=1` **only after the user answered.**
-- **EDIT gate** — `CR_ALLOW_EDIT=1` **only after explicit approval**, and again on **every** EDIT follow-up turn.
+- **EDIT gate** — `CR_ALLOW_EDIT=1` **only after explicit approval**, and again on **every** `edit: yes` follow-up turn — on an EDIT case and on a CONSULT or REVIEW case alike.
 - **Changes outside the response file** (🔴 in `send.sh`'s report) go to the user **before anything else. Never revert them yourself.**
 - **Live steering is always on** — add `CR_LIVE_STEER=1` to CONSULT · EDIT · REVIEW · FOLLOWUP runs; drop it only when the user asks for "the old way". It can't be switched on after the start, and nobody knows at the start whether it will be needed. CHAT can't be steered. Under workspace-write it also opens the network (`CR_NETWORK=false` turns that off).
 - **Runs started together share a group name** — when you start two or more runs at once, put the same `CR_GROUP="<short name>"` on every one of them (a few words naming the batch, in the user's language, e.g. the cycle or step). The progress panel shows them as one group card. Never set it for a single run; a follow-up keeps its run's group by itself.

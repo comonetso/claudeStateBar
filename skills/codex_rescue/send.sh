@@ -1929,12 +1929,14 @@ elif [ "$KIND" = followup ]; then
   PARENT_MODE=$(fmf "$PARENT_REQ" mode); [ -n "$PARENT_MODE" ] || PARENT_MODE=readonly
   SUBJECT=$(fmf "$PARENT_REQ" subject)   # 카드 제목은 원 건 것을 그대로 이어 쓴다
 
-  # ── 🟢 EDIT 되묻기로 추가 수정 (2026-09-15 사용자 결정) ────────
+  # ── 🟢 되묻기로 수정 (2026-09-15 EDIT 건 · 2026-12-06 CONSULT·REVIEW 건까지 — 사용자 결정) ────────
   #
-  # 되묻기는 원래 read-only 고정이다. EDIT 건에서만, 반박서에 `edit: yes` 를 **명시**했을 때만 푼다.
-  # 부모가 edit 가 아니면 거부한다 — CONSULT 결과를 받고 되묻기로 코드를 고치게 되면
-  # "Codex 는 고치지 않는다"는 CONSULT 의 전제가 되묻기에서 조용히 무너진다.
-  # 턴마다 EDIT 게이트(CR_ALLOW_EDIT)를 다시 거친다 — 1턴 승인이 다음 턴까지 이어지지 않는다.
+  # 되묻기는 원래 read-only 고정이다. 반박서에 `edit: yes` 를 **명시**했을 때만 푼다.
+  # 09-15 엔 EDIT 건에서만 풀었다("Codex 는 고치지 않는다"는 CONSULT 전제가 되묻기에서 조용히 무너지지 않게).
+  # 12-06 형님: CONSULT 로 분석시킨 Codex 에게 같은 대화로 고치게 못 해, 새 EDIT 요청(새 대화)으로
+  # 분석 맥락을 잃는 일이 자주 났다 → CONSULT·REVIEW 건도 연다(버튼 "상의와 리뷰 둘 다").
+  # 조용히 무너지지 않는 근거: 턴마다 EDIT 게이트(CR_ALLOW_EDIT)와 사용자 확인을 다시 거친다 — 1턴 승인도,
+  # 앞 턴 승인도 이어지지 않는다. 그 밖의 원 요청 모드는 지금처럼 거부한다.
   FUP_EDIT_RAW=$(fmf "$FUP_ABS" edit)
   case "$FUP_EDIT_RAW" in
     ''|no|false) FUP_EDIT=0 ;;
@@ -1942,14 +1944,16 @@ elif [ "$KIND" = followup ]; then
     *) die "invalid edit value in the follow-up file: '$FUP_EDIT_RAW' (yes, or leave it out)" ;;
   esac
   if [ "$FUP_EDIT" = 1 ]; then
-    [ "$PARENT_MODE" = edit ] || die "edit: yes is only for follow-ups of an EDIT case — original request mode: $PARENT_MODE
-  To have code fixed after a CONSULT or REVIEW result, write a new EDIT request."
+    case "$PARENT_MODE" in
+      edit|readonly|review) ;;
+      *) die "edit: yes is only for follow-ups of an EDIT, CONSULT or REVIEW case — original request mode: $PARENT_MODE" ;;
+    esac
     [ -n "${CR_ALLOW_EDIT:-}" ] || die "an EDIT follow-up (turn ${FUP_TURN}) is blocked by default — it is the path where Codex keeps editing code.
 
   follow-up: $FUP
 
   🔴 What Claude does — do not run; first get the user to confirm:
-     \"Codex will continue the same conversation and edit more code. If you have uncommitted work, committing it first is recommended. Go ahead?\" (ask in the language of the user)
+     \"Codex will continue the same conversation and edit code. If you have uncommitted work, committing it first is recommended. Go ahead?\" (ask in the language of the user)
 
   Only after approval, run it again like this:
      CR_ALLOW_EDIT=1 $LAUNCH_HINT --followup \"$FUP\"   ← synchronous Bash; then arm the watch command it prints
@@ -2470,13 +2474,13 @@ EOF
   if [ "$FUP_EDIT" = 1 ]; then
     EDITLOG_W=$(winp "$ROOT/$EDITLOG_REL") || exit 2
     read -r -d '' PROMPT <<'EOF' || :
-This continues the same case. You edited code in the previous turn; Claude reviewed it and asks for **further edits**.
+__CR_EDIT_FUP_LEAD__
 
 Follow-up file: __CR_FUP_W__
 Conversation so far (your text + Claude's reviews): __CR_RESP_W__
 
 Read both files first — especially the `## Claude 검토` sections of the response document.
-**That is where you see how your edits were read.**
+**That is where you see how your __CR_EDIT_FUP_WORK__ read.**
 
 🔴 This turn edits code. The boundaries:
 - **Make only the edits the follow-up file asks for.** Do not touch production files outside that target.
@@ -2501,6 +2505,18 @@ in the language the follow-up file itself is written in (not that of any quoted 
 EOF
     PROMPT=${PROMPT//__CR_EDITLOG_W__/"$EDITLOG_W"}
     PROMPT=${PROMPT//__CR_SCRATCH_REL__/"$SCRATCH_REL"}
+    # 첫 문단은 원 요청 모드로 고른다(2026-12-06) — CONSULT·REVIEW 건은 앞 턴에 "파일을 쓰지 마라"를 들었으니,
+    # 이번 턴부터 사용자가 수정을 승인했고 그 규칙이 이 턴엔 안 걸린다고 밝힌다(안 밝히면 둘 중 하나를 버린다 — 위 주석과 같은 이유)
+    if [ "$PARENT_MODE" = edit ]; then
+      _cr_lead='This continues the same case. You edited code in the previous turn; Claude reviewed it and asks for **further edits**.'
+      _cr_work='edits were'
+    else
+      _cr_kind=CONSULT; [ "$PARENT_MODE" = review ] && _cr_kind=REVIEW
+      _cr_lead="This continues the same case. It started as a ${_cr_kind}, so until now you only analyzed and were told not to write files. Claude reviewed your analysis, and **the user approved edits from this turn**: that earlier no-edit rule does not apply to this turn — the boundaries below do. Make the edits the follow-up file asks for."
+      _cr_work='analysis was'
+    fi
+    PROMPT=${PROMPT//__CR_EDIT_FUP_LEAD__/"$_cr_lead"}
+    PROMPT=${PROMPT//__CR_EDIT_FUP_WORK__/"$_cr_work"}
   fi
   if [ "$FUP_NET" = 1 ]; then
     EDITLOG_W=$(winp "$ROOT/$EDITLOG_REL") || exit 2
@@ -3696,6 +3712,11 @@ if [ "$KIND" = doc ] && [ "$AUTHOR" != partial ]; then
     if [ "$MODE" = edit ]; then
       echo "   🔧 an EDIT case — to have Codex edit further, put **edit: yes** in the follow-up frontmatter,"
       echo "      confirm with the user again, then send it with **CR_ALLOW_EDIT=1**. Confirm every turn. Without it the turn is read-only."
+    else
+      # 2026-12-06 — CONSULT·REVIEW 결과도 같은 대화에서 고치게 할 수 있다(새 EDIT 요청은 새 대화라 분석 맥락을 잃는다)
+      echo "   🔧 to have Codex apply this result in the same conversation (it keeps its own analysis), put **edit: yes**"
+      echo "      in the follow-up frontmatter, confirm with the user, then send it with **CR_ALLOW_EDIT=1**. Confirm every turn."
+      echo "      Prefer this over a new EDIT request — a new request is a new conversation and loses this analysis."
     fi
     echo "   Measured (2026-08-25): asking about the same failure in **3** single CONSULTs reached no conclusion;"
     echo "   the user talking with Codex for **11 turns** did. Same model, same effort."
