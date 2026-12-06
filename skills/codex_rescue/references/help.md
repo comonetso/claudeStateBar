@@ -84,7 +84,8 @@ codex_rescue — get a second view from Codex when Claude is stuck (fully automa
           .log/260726_014119_events.jsonl              ← full record of what Codex actually did
 
 [Limits]  Before calling I check Codex's limits and ask three things at once: the model and the reasoning level
-          (your Codex config is the recommended first choice) and how deep Codex should dig (shallow / normal / deep,
+          (model: Codex's official latest first, your config next if it differs; reasoning: your config first)
+          and how deep Codex should dig (shallow / normal / deep,
           my pick first). If that combination once used more than today's share of the limit, I warn you.
           To stop, type "stop" in Other. If a limit cuts a run midway, what Codex **wrote down while investigating** remains.
 

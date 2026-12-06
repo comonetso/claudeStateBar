@@ -388,6 +388,45 @@ function pickWindow(snap, mins) {
     return [snap.primary, snap.secondary].find((w) => w && Number(w.windowDurationMins) === mins) || null;
 }
 
+// ── 실행 전 확인의 모델 버튼 네 칸 (2026-12-06 사용자 결정 "항상 공식 최신") ──
+// 예전엔 첫 칸이 이 기기 Codex 설정값이고 나머지는 Claude 가 공식 설명 문구로 골랐다. 설정값이 이전 세대(gpt-6.1-sol)로
+// 남아 권장이 늘 옛 모델이었고, 설명 문구가 바뀌자("workhorse" → "go-to") 문서 예시의 옛 이름에 끌릴 수 있었다.
+// 이제 여기서 정한다 — 첫 칸 = Codex 공식 기본(isDefault, 늘 최신) · 둘째 = 설정값(공식 기본과 다를 때만, 이전 세대면 표시) ·
+// 나머지 = 이전 세대·은퇴 예정·숨김을 뺀 목록에서 가장 어려운 일용 → 빠르고 싼 것 → 목록 순서(최신부터).
+// 세대는 공식 설명 첫머리로 가른다 — 응답의 upgrade·upgradeInfo 칸은 모든 모델에서 비어 있었다(12-06 실측).
+// 역할 문구를 못 찾으면 목록 순서로 채운다 — 그래도 이전 세대는 들어가지 않는다.
+const OLDER_GEN = /^\s*(previous generation|legacy)\b/i;
+const MOST_CAPABLE = /most capable|frontier|most demanding/i;
+const AFFORDABLE = /affordable|cheap|lightweight/i;
+const modelId = (m) => m.model || m.id;
+const isOlderGen = (m) => OLDER_GEN.test(m.description || '');
+const isRetiring = (m) => !!(m.upgradeInfo && m.upgradeInfo.migrationMarkdown);
+const effortsOf = (m) => (m.supportedReasoningEfforts || []).map((e) => e.reasoningEffort || e);
+
+function buttonSlots(models, cfg) {
+    const fresh = models.filter((m) => !m.hidden && !isRetiring(m) && !isOlderGen(m));
+    const def = models.find((m) => m.isDefault && !m.hidden) || fresh[0];
+    if (!def) return { slots: [], effort: null };
+    const slots = [];
+    const add = (m, role) => {
+        if (!m || slots.length >= 4 || slots.some((s) => s.id === modelId(m))) return;
+        slots.push({ id: modelId(m), role, olderGen: isOlderGen(m), description: m.description || '' });
+    };
+    add(def, 'codex-default');
+    const cfgInfo = cfg && cfg.model ? models.find((m) => modelId(m) === cfg.model) : null;
+    add(cfgInfo, 'your-config');
+    add(fresh.find((m) => MOST_CAPABLE.test(m.description || '')), 'most-capable');
+    add(fresh.find((m) => AFFORDABLE.test(m.description || '')), 'fast-affordable');
+    for (const m of fresh) add(m, 'latest');
+    // 추론 첫 칸은 설정값 그대로 — 첫 칸 모델이 그 수준을 못 쓰면 그 모델의 공식 기본 수준
+    const want = cfg && cfg.model_reasoning_effort;
+    const supported = effortsOf(def);
+    const effort = want && (!supported.length || supported.includes(want))
+        ? { level: want, from: 'your-config' }
+        : { level: def.defaultReasoningEffort || null, from: 'model-default', unsupported: want || null };
+    return { slots, effort };
+}
+
 function render(o, st, hist) {
     const L = [];
     L.push('── Codex status now ──');
@@ -438,6 +477,21 @@ function render(o, st, hist) {
         if (effortDesc.size) {
             L.push('reasoning levels (official descriptions):');
             for (const [name, d] of effortDesc) L.push(`  - ${name}: ${d}`);
+        }
+        // 12-06 — 모델 질문은 이 네 칸을 이 순서로 그대로 쓴다(preflight.md ②)
+        const { slots, effort } = buttonSlots(models, cfg);
+        if (slots.length) {
+            L.push('model button slots (fill the model question with exactly these, in this order):');
+            const tag = { 'codex-default': 'Codex default (latest)', 'your-config': 'your Codex config', 'most-capable': 'most capable', 'fast-affordable': 'fast, affordable', latest: 'latest' };
+            slots.forEach((s, i) => {
+                const label = `${tag[s.role]}${s.olderGen ? ' · previous generation' : ''}`;
+                L.push(`  ${i + 1}. ${s.id}${i === 0 ? ' (recommended)' : ''}  — ${label} — ${s.description}`);
+            });
+            if (effort && effort.level) {
+                L.push(effort.from === 'your-config'
+                    ? `reasoning first slot: ${effort.level} (your Codex config)`
+                    : `reasoning first slot: ${effort.level} (${slots[0].id} default${effort.unsupported ? ` — your config's ${effort.unsupported} is not offered by this model` : ''})`);
+            }
         }
     }
 
@@ -525,7 +579,8 @@ async function main() {
         // 계정 식별자는 내보내지 않는다.
         const safe = { ...st, rateLimits: st.rateLimits ? { rateLimits: st.rateLimits.rateLimits } : null };
         const criteria = buildCriteria(pickSnapshot(st.rateLimits), Date.now());
-        process.stdout.write(JSON.stringify({ status: safe, history: hist, criteria }, null, 2) + '\n');
+        const buttons = buttonSlots(st.models || [], st.config || {});
+        process.stdout.write(JSON.stringify({ status: safe, history: hist, criteria, buttons }, null, 2) + '\n');
     } else {
         process.stdout.write(render(o, st, hist) + '\n');
     }

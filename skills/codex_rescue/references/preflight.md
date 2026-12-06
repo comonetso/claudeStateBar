@@ -18,7 +18,7 @@ It shows the current model and reasoning level (Codex's own config), 5-hour and 
 
 ## ② Prepare the questions — model, reasoning, depth
 
-🔴 **The model and reasoning level start from Codex's own config** (user decision, 2026-09-30). The current values go in the first slot as the recommendation. Don't recommend a different combination by difficulty and don't lower it for limits — other values are the user's choice. **Depth is the one thing you judge.**
+🔴 **The model's first slot is Codex's official default — always the latest — and the reasoning level starts from Codex's own config** (user decisions 2026-09-30 and 2026-12-06: the config had stayed on a previous-generation model, so the recommendation kept being an old one). The query output's `model button slots` and `reasoning first slot` lines give the first slots. Don't recommend a different combination by difficulty and don't lower it for limits — other values are the user's choice. **Depth is the one thing you judge.**
 
 Which runs get which questions:
 
@@ -27,8 +27,8 @@ Which runs get which questions:
 | CONSULT · EDIT · REVIEW · FOLLOWUP | model · reasoning · depth |
 | RESUME · CHAT `--start` | model · reasoning only — a RESUME reruns the original request as it is, and a CHAT has exploration blocked by default, so depth means nothing there |
 
-1. **Model — 4 slots.** First: the current model, `(recommended)`. Fill the other three from the query output's selectable models **by their official descriptions**, one per role: the latest general-purpose ("workhorse") model · the one for the most demanding work · the fast, affordable one. Skip the current model and models marked for retirement (⚠️). If a role has no model or repeats one already placed, take the next unused model from the top of the list. Never invent a ranking. Each option's description is the official description; the current one also says "your Codex config". Other models go through "Other".
-2. **Reasoning — 4 slots.** First: the current level, `(recommended)`. Then one level lower, one higher, two lower, in the query output's listed order. At an end of the list, fill from the other side (current `low` ⇒ low / medium / high / xhigh). 🔴 **Never put `ultra` in a slot** (maximum reasoning with automatic task delegation) — it is reachable only through "Other". Descriptions are the official ones.
+1. **Model — 4 slots: exactly the query output's `model button slots`, in that order.** Slot 1 is Codex's official default (`isDefault`, the latest), `(recommended)`. Slot 2 is your Codex config when it differs — its description says "your Codex config", plus "previous generation" when the slot line says so. The rest are the most capable and the fast, affordable model, taken only from models whose official description doesn't start with "Previous generation" or "Legacy". 🔴 Don't swap in a model of your own choosing and never place a previous-generation model yourself — other models go through "Other". Each option's description is the slot line's role and official description. Only if the query has no slot line (the model list lookup failed) fall back to: the config model first, then the selectable models by their official descriptions, skipping previous-generation and retiring (⚠️) ones.
+2. **Reasoning — 4 slots.** First: the query output's `reasoning first slot` (your Codex config; the model's own default only when slot 1 doesn't offer that level), `(recommended)`. Then one level lower, one higher, two lower, in the query output's listed order. At an end of the list, fill from the other side (current `low` ⇒ low / medium / high / xhigh). 🔴 **Never put `ultra` in a slot** (maximum reasoning with automatic task delegation) — it is reachable only through "Other". Descriptions are the official ones.
 3. **Depth — shallow / normal / deep.** Put your judgement first, `(recommended)`, with a one-line reason in the question:
    - **shallow**: confirmation questions · the files to look at can be named · a narrow diff review
    - **normal**: everything else. EDIT is normal by default
@@ -56,20 +56,20 @@ Use the host's choice UI (`AskUserQuestion`): **all questions in one call**, `mu
 
 ```
 Q1  header "Model"      "Which Codex model? [⚠️ limit warning line, if any]"
-    gpt-6-sol (recommended)   your Codex config · Previous generation workhorse model.
-    gpt-6.1-sol               Latest workhorse model for coding and everyday work.
-    gpt-6-astra               Frontier intelligence for the most demanding work.
-    gpt-6-luna                Fast and affordable model for easier tasks.
+    <slot 1> (recommended)    Codex default (latest) · <official description>
+    <slot 2>                  your Codex config · previous generation · <official description>
+    <slot 3>                  most capable · <official description>
+    <slot 4>                  fast, affordable · <official description>
 Q2  header "Reasoning"  "Which reasoning level?"
-    xhigh (recommended)       your Codex config · Extra high reasoning depth for complex problems
-    high · max · medium       (official descriptions)
+    <first slot> (recommended)  your Codex config · <official description>
+    <one lower · one higher · two lower>  (official descriptions)
 Q3  header "Depth"      "How deep should Codex dig? Recommended normal — <one-line reason>"
     normal (recommended)      reads the core of the relevant sources, cites file and line, marks low confidence
     shallow                   one or two sources, a short conclusion; stops and names what is missing if unresolved
     deep                      follows call paths and edge cases, tries to refute its own conclusions
 ```
 
-(The model names above are an example — always fill from the current query output.)
+(Placeholders on purpose — never write model names from memory or from an old example; copy the query output's slot lines. The 2026-12-06 change came from an example name pulling in a previous-generation model.)
 
 - Without a choice UI, ask the same questions as text, one line per question with numbered options.
 - Ask even if the query failed. A failed query never blocks the run.
