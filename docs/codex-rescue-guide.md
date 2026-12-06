@@ -134,8 +134,9 @@ not bundled with the extension; installing it is meant to be a deliberate act.
 - In consultations and reviews Codex is instructed to write **only the response document and its
   workbench (`.scratch/`)**, and any other change is **measured against the filesystem and
   reported** (see §6).
-- Follow-up turns (turn 2 onward) and ping-pong are read-only. The one exception is asking for more
-  fixes on a fix result (§2-2).
+- Follow-up turns (turn 2 onward) and ping-pong are read-only. The one exception is an approved turn
+  that has Codex fix something in the same conversation: more fixes on a fix result, or applying the
+  result of a consultation or review (§2-2).
 - If you want to remove prompt compliance from the equation entirely, run with
   `CR_SANDBOX=read-only`. Codex gets no write access at all and the script saves its final
   message as the response file.
@@ -366,9 +367,17 @@ Now that a review runs as an ordinary turn from a request (§3), you can push ba
 well. When tried, Codex used turn 2 to correct Claude's reading and revised the wording and
 confidence of its own finding.
 
-After a fix comes back, say **"fix this too"** and the same conversation carries on fixing. Only
-then does turn 2 get write access, and **each turn needs its own approval.** What that turn changed
-is recorded in `<stamp>_edit<N>_<slug>.md` and copied under that turn in the response document.
+After a fix comes back, say **"fix this too"** and the same conversation carries on fixing. Turn 2
+gets write access only when you have Codex fix something this way, and **each turn needs its own
+approval.** What that turn changed is recorded in `<stamp>_edit<N>_<slug>.md` and copied under that
+turn in the response document.
+
+After a consultation or a review, saying **"have Codex fix it"** also carries on in the same
+conversation instead of writing a new edit request (1.18.4, 2026-12-06). A new request is a new
+conversation that no longer has what Codex read and concluded, so it investigates again from the
+start; the same conversation still has it. That turn tells Codex that it only analysed until now
+and that the user approved edits from this turn. Approval is needed on every such turn as above,
+and it cannot be combined with a measurement turn (`net: yes`).
 
 ⚠️ **Documents travel through git; Codex sessions do not.** An analysis started on another machine
 cannot be continued here even with the document present. The document records the machine it
@@ -746,6 +755,7 @@ recommended for everyday use.
 | **Steering — follow-ups (2026-09-17)** | ❌ no real run on record — the scripts only passed a syntax check |
 | **Request-based review** | ✅ measured — the same three findings as the old way on the same change, and a follow-up on the review through turn 2.<br>❌ review quality on heavier models and higher reasoning effort is unverified |
 | **Follow-up fixes** | ✅ measured — a further fix in turn 2 of the same conversation, every requested check matching |
+| **Fixing a consultation result in the same conversation** | ✅ measured (1.18.4) — turn 1 analysed without changing files, the approved turn 2 fixed it in the same conversation, only the requested file changed |
 | **Pre-run question** | ✅ measured — lookup works locally and on a Node 20 server; a run without the confirmation mark is refused |
 | **Partial saves** | ✅ measured — a stopped turn kept its partial document, and a follow-up on a different model carried on from it.<br>❌ **a run actually cut off by a usage limit**, and partial saves in fix mode, are unverified |
 | **Credentials readable** | ❌ only the prompt wording was checked; whether Codex actually connects to a database is unverified |

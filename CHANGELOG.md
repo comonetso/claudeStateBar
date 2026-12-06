@@ -80,6 +80,16 @@ a swipe the run waits for the screen to settle. `doctor` now also says whether p
 installed and whether its usage reporting is off. On a Galaxy Z Flip6 three saved flows ran again in
 19 to 27 seconds each.
 
+codex-rescue 1.18.4 (2026-12-06) lets Codex make the fix in the same conversation after a consult or a
+review. A follow-up with `edit: yes` was accepted only when the case had started as an edit, so when
+Codex had analysed a problem and the user then wanted it to apply the result, Claude had to write a new
+edit request: a new Codex conversation that no longer had the analysis and paid for the investigation
+again. `edit: yes` now also works on a consult or review case. That turn's instructions tell Codex that
+it only analysed until now, that the user approved edits from this turn and that the earlier no-edit
+rule does not apply to it. As before, every such turn needs the user's approval and `CR_ALLOW_EDIT=1`,
+and it cannot be combined with `net: yes`. When a consult or review finishes, the report now suggests
+this follow-up instead of a new edit request. Edit cases work as before.
+
 ## [1.17.2] - 2026-10-22
 
 The workflow, background-task, Codex progress and Codex chat panels are now tabs of one panel, Claude
