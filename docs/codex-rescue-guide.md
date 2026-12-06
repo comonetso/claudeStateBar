@@ -209,8 +209,9 @@ shows what the task was, how long it took and how many tool calls it made.
 
 Claude then asks **the model, the reasoning effort and how deep to dig, all at once** (2026-09-30).
 For the model, **Codex's official default model, always the latest, is the first choice** and the
-recommended one (1.18.5). Your current Codex setting comes second when it differs, marked as previous
-generation when it is. The other two are the one meant for the most demanding work and the fast,
+recommended one (1.18.5). Your current Codex setting comes second when it differs and is not previous
+generation; a previous-generation setting is left out (1.18.6, so it is not pressed by mistake next to the
+latest) and can still be typed in. The other two are the one meant for the most demanding work and the fast,
 affordable one; a model whose description Codex starts with "Previous generation" or "Legacy" is never
 offered. The query script fixes these four and Claude uses them as they are. For the effort, **your
 current Codex setting is the first choice** (or the first model's own default when it doesn't offer
