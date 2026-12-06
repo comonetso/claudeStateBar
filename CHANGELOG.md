@@ -100,6 +100,11 @@ the fast, affordable model, leaving out every model whose description starts wit
 generation" or "Legacy". The reasoning level still starts from your setting, or from the first model's
 own default when that model does not offer it. `--json` output gains a `buttons` field.
 
+codex-rescue 1.18.6 (2026-12-06) also leaves a previous-generation Codex setting out of the model
+choices. In 1.18.5 it still sat second, right next to the latest model, and was pressed by mistake. Now
+your setting is offered only when it is not previous generation; otherwise the next model moves up and
+the question says the setting can still be typed in. The reasoning level still starts from your setting.
+
 ## [1.17.2] - 2026-10-22
 
 The workflow, background-task, Codex progress and Codex chat panels are now tabs of one panel, Claude
