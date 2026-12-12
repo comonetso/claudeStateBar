@@ -105,6 +105,12 @@ choices. In 1.18.5 it still sat second, right next to the latest model, and was 
 your setting is offered only when it is not previous generation; otherwise the next model moves up and
 the question says the setting can still be typed in. The reasoning level still starts from your setting.
 
+codex-rescue 1.18.7 (2026-12-12) fixes a Windows case where Codex refused every shell command with
+"cannot enforce split writable root sets". It happened when the project folder was opened in a letter
+case different from its real name on disk (for example `MyApp` for a folder named `myApp`): Codex's
+sandbox compares its writable folders case-sensitively (openai/codex#61714). The skill now hands Codex
+the folder's real case, and says so in one line when it does. Only a case-only difference is changed.
+
 ## [1.17.2] - 2026-10-22
 
 The workflow, background-task, Codex progress and Codex chat panels are now tabs of one panel, Claude
