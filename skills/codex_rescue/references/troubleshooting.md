@@ -16,6 +16,18 @@ windows sandbox: helper_sid_resolve_failed:
 - Linux servers are unaffected (seccomp / landlock).
 - `send.sh` passes `-c windows.sandbox=unelevated` as a safety net, so this skill keeps working even if it recurs.
 
+## Every shell command is refused: `cannot enforce split writable root sets` (Windows only)
+
+```
+exec_command failed: CreateProcess { message: "UnsupportedOperation(\"windows unelevated restricted-token sandbox cannot enforce split writable root sets directly; refusing to run unsandboxed\")" }
+```
+
+With `-s workspace-write` Codex can't run a single command; `-s read-only` works. **Cause: the working folder was given in a letter case that differs from the folder's real name on disk** (e.g. the disk name is `myApp` and the conversation opened it as `MyApp`). The unelevated sandbox builds its writable roots two ways and compares them case-sensitively (`codex-rs/sandboxing/src/windows.rs`, openai/codex#61714), so the same folder in two spellings looks like two different roots. Not `workspace-write` itself, not a git repository, not the Codex version.
+
+- Since 1.18.7 `send.sh` passes the folder's real case to Codex (`-C`, cwd and the live-steer `--cwd`) and prints `working folder case fixed for Codex: <given> → <real>`. Only a case-only difference is changed; a junction or another real path is left as it was.
+- Checking by hand: the real name shows in the parent folder's listing or in `git rev-parse --show-toplevel`. PowerShell `Get-Item` and `Get-Acl` echo back the case you typed, so they hide it.
+- Measured 2026-12-12 (codex-cli 0.177.3): the same folder in the wrong case refused every command; in the real case the shell ran and `apply_patch` wrote in a normally owned subfolder. `codex sandbox -- <command>` doesn't go through this comparison, so it can't reproduce it.
+
 ## `apply_patch` fails even to create files: `Failed to write file ...` (Windows only)
 
 With `-s workspace-write` even **adds** fail every time, and retrying doesn't help. The sign is **asymmetry** — in the same project only **certain subfolders** fail while the root or `node_modules` work.
@@ -37,6 +49,7 @@ Get-Acl -LiteralPath "<suspect folder>" | Select-Object Owner
   🔴 **Know what these two lines change.** `/R` and `/T` recurse into everything below, and `icacls /reset` resets explicitly set DACLs to inherited ones — hand-set permissions in that folder are lost. The diagnosis points at the owner alone, but the fix is broader, so success doesn't prove the owner was the only cause. `takeown` alone (without `icacls`) is untested. For a folder whose permissions matter, back them up with `icacls <folder> /save` first.
 - 🔴 **Ruled out by controlled experiments — don't suspect them again:** spaces in the path · `.gitignore` · directory depth · junctions. It reproduced even with every space removed from the workspace name.
 - Why the owner had changed is unknown (probably a tool once run as admin; not confirmed).
+- Seen again 2026-12-12 (codex-cli 0.177.3): with the folder case already fixed, `apply_patch` wrote under a subfolder owned by the user and failed under `docs/` owned by `BUILTIN\Administrators` — so this is separate from the case problem above. The response file lives in `docs/codex_rescue/`, so an Administrators-owned `docs/` also stops Codex from writing its response there (the stdout fallback still saves it).
 
 ## An existing `C:\tmp` can also block `apply_patch` (openai/codex#30712)
 

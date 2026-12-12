@@ -110,6 +110,26 @@ winp() {
   fi
 }
 
+# ── 작업 폴더를 디스크의 실제 대소문자로 (2026-12-12) ────────────
+# Windows 는 대소문자를 가리지 않지만 Codex 의 unelevated 샌드박스는 가린다. 작업 폴더를 실제 이름과
+# 대소문자만 다르게 넘기면(디스크 `myApp` 을 `MyApp` 으로 — 대화를 연 도구가 그렇게 열었다) 쓰기 폴더
+# 목록 두 벌을 다르다고 보고 셸을 전부 거부한다: "windows unelevated restricted-token sandbox cannot enforce
+# split writable root sets directly" (openai/codex#61714 · codex-rs/sandboxing/src/windows.rs 의 BTreeSet 비교).
+# Codex 를 띄우기 전에 실제 이름으로 바꾼다. **대소문자만 다를 때만** 바꾼다 — 정션처럼 경로 자체가
+# 달라지면(실경로가 다른 곳) 그대로 둔다. 실패하면 받은 값을 그대로 돌려준다(이 단계 때문에 멈추지 않는다).
+real_case_dir() {
+  [ "$IS_WIN" = 1 ] || { printf '%s' "$1"; return; }
+  local w r
+  w=$(cygpath -w -- "$1" 2>/dev/null) || { printf '%s' "$1"; return; }
+  r=$(node -e 'try{process.stdout.write(require("fs").realpathSync.native(process.argv[1]))}catch(e){}' "$w" 2>/dev/null)
+  w="${w%\\}"; r="${r%\\}"
+  if [ -n "$r" ] && [ "$r" != "$w" ] && [ "${r,,}" = "${w,,}" ]; then
+    cygpath -u -- "$r" 2>/dev/null || printf '%s' "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+
 # ── 🧹 지난 기록 정리 (2026-09-19 사용자 결정) ──────────────────
 # 발동할 때마다 이 프로젝트의 지난 기록을 정리한다. 무엇을 지우고 무엇을 두는지는
 # scripts/cleanup-logs.mjs 머리말에 있다. 예전엔 VS Code 확장의 자동 정리(기본 꺼짐)뿐이라
@@ -1160,6 +1180,9 @@ EOF
     # 레포 밖이다. 여기서는 이어받기가 성립하지 않으므로 **조용히 넘어가지 않는다** —
     # 조용한 실패가 위 사고의 본질이었다.
     CH_ROOT="$PWD"
+    # git 안이면 위 --show-toplevel 이 이미 실제 대소문자다. 밖이면 여기서 맞춘다(real_case_dir 머리말)
+    CH_ROOT_REAL=$(real_case_dir "$CH_ROOT")
+    if [ "$CH_ROOT_REAL" != "$CH_ROOT" ] && cd "$CH_ROOT_REAL" 2>/dev/null; then CH_ROOT="$CH_ROOT_REAL"; fi
     echo "⚠️ running outside a git repository — the conversation is stored here: $CH_ROOT/docs/codex_rescue"
     echo "   Even with the same slug, **calling from another location does not continue the context.**"
   fi
@@ -1773,6 +1796,12 @@ else
   esac
 fi
 cd "$ROOT" || die "cannot cd to the root: $ROOT"
+# Codex 가 받는 작업 폴더(-C·cwd·live-steer --cwd)는 모두 이 ROOT 다 — 실제 대소문자로 맞춘다(real_case_dir 머리말)
+ROOT_REAL=$(real_case_dir "$ROOT")
+if [ "$ROOT_REAL" != "$ROOT" ] && cd "$ROOT_REAL" 2>/dev/null; then
+  echo "ℹ️ working folder case fixed for Codex: $ROOT → $ROOT_REAL"
+  ROOT="$ROOT_REAL"
+fi
 
 if [ "$KIND" = review ]; then
   # ── 리뷰: 요청서가 없다. 대상은 git diff 다 ──────────────────
