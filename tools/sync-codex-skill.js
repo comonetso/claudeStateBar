@@ -29,7 +29,7 @@ const MASK = process.env.CODEX_SKILL_MASK || path.join(os.homedir(), '.claude', 
 
 // Only text the skill is known to consist of. Anything else stops the run rather than being
 // published unread.
-const TEXT_EXT = new Set(['.md', '.sh', '.mjs', '.js', '.json', '.txt']);
+const TEXT_EXT = new Set(['.md', '.sh', '.mjs', '.js', '.json', '.txt', '.rules']);   // .rules = Codex 실행 정책(Starlark) — 1.19.0 codex_rescue_guard.rules
 // Marks the machines that edit the skill, so SKILL.md skips its "switch to the plugin" notice
 // there. Publishing it would silence that notice for everyone who copies the folder.
 const LOCAL_ONLY = new Set(['.no_plugin_notice']);
