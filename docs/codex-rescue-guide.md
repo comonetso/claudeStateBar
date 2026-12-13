@@ -123,9 +123,23 @@ hook that picks runs up again after a reload (§2) is not there; it comes only w
 
 ### 🔴 Read this before installing
 
-The skill runs **the first turn of a consultation, a fix or a review with write access
-(`workspace-write`)** — Codex operates with write access to your workspace there. That is why it is
-not bundled with the extension; installing it is meant to be a deliberate act.
+The skill runs **consultations and fixes without a sandbox (since 1.19.0)** and reviews with write
+access to your workspace (`workspace-write`). That is why it is not bundled with the extension;
+installing it is meant to be a deliberate act.
+
+- **Consultations, fixes and their follow-ups are unsandboxed** so build tools work — Flutter, Gradle
+  and the like write their SDK locks and caches outside the project, and the sandbox blocked them
+  completely. On Windows and as a normal user Codex runs with your own rights (`danger-full-access`):
+  Windows itself refuses writes to system folders. As root on Linux it runs under a permission profile
+  that leaves the disk writable but system, credential and AI-tool settings folders read-only. An
+  elevated (administrator) Windows session stays in `workspace-write`.
+- What guards it instead: the request tells Codex exactly what it may change; Codex refuses forced
+  deletes by itself; an optional rules file (`references/codex_rescue_guard.rules`, copy it to
+  `~/.codex/rules/`) refuses root deletes, git history rewrites and disk or system commands run as a
+  standalone command; and a **git restore point of the whole working tree** is saved before each run —
+  the report prints the command that brings a file back.
+- Change measurement still looks only inside the project. Set `CR_SANDBOX=workspace-write` to confine
+  a run the old way.
 
 - **Reviews now run with write access too.** Accepting interruptions means running an ordinary turn,
   and the findings are written into the response document as they are found. Codex is told not to
@@ -134,9 +148,8 @@ not bundled with the extension; installing it is meant to be a deliberate act.
 - In consultations and reviews Codex is instructed to write **only the response document and its
   workbench (`.scratch/`)**, and any other change is **measured against the filesystem and
   reported** (see §6).
-- Follow-up turns (turn 2 onward) and ping-pong are read-only. The one exception is an approved turn
-  that has Codex fix something in the same conversation: more fixes on a fix result, or applying the
-  result of a consultation or review (§2-2).
+- Ping-pong is read-only. Follow-up turns of a review are read-only too, except an approved turn that
+  has Codex apply the review's result in the same conversation (§2-2).
 - If you want to remove prompt compliance from the equation entirely, run with
   `CR_SANDBOX=read-only`. Codex gets no write access at all and the script saves its final
   message as the response file.

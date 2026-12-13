@@ -111,6 +111,18 @@ case different from its real name on disk (for example `MyApp` for a folder name
 sandbox compares its writable folders case-sensitively (openai/codex#61714). The skill now hands Codex
 the folder's real case, and says so in one line when it does. Only a case-only difference is changed.
 
+codex-rescue 1.19.0 (2026-12-13) runs consultations, fixes and their follow-ups without a sandbox, so
+build tools work: Flutter, Gradle and the like write SDK locks and caches outside the project, and the
+`workspace-write` sandbox blocked them completely (Flutter hung retrying its lock file). On Windows and
+as a normal user Codex now has your own rights — Windows still refuses writes to system folders. As root
+on Linux it runs under a permission profile that keeps system, credential and AI-tool settings folders
+read-only; an elevated Windows session stays in `workspace-write`. Reviews and ping-pong keep their old
+limits, and `CR_SANDBOX` still overrides. In place of the sandbox: the request names what Codex may
+change and has it run git commands and deletes on their own, Codex refuses forced deletes by itself, an
+optional rules file (`references/codex_rescue_guard.rules` → `~/.codex/rules/`) refuses root deletes,
+git history rewrites and disk, registry, service and elevation commands, and a git restore point of the
+whole working tree is saved before each run with the command to bring a file back.
+
 ## [1.17.2] - 2026-10-22
 
 The workflow, background-task, Codex progress and Codex chat panels are now tabs of one panel, Claude
