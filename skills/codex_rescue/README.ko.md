@@ -79,6 +79,19 @@ Claude Code 플러그인으로 설치하십시오. Claude Code 안에서 `/plugi
 
 `/skill_cp_install deploy`는 **별개의 다른 스킬**입니다. 자신의 `~/.claude/skills/`·`~/.claude/commands/` 전체를 SSH로 자신의 원격 서버에 밀어 넣는 작업 환경에서 쓰는 것으로, `codex_rescue`를 받는 것과는 무관합니다. 대부분의 설치에서는 쓸 일이 없습니다.
 
+## 권한 (1.19.0)
+
+분석·수정과 그 되묻기는 **샌드박스 없이** 돕니다. 프로젝트 밖에 쓰는 빌드 도구(Flutter SDK 잠금 파일·pub cache·Gradle)가 돌게 하기 위해서입니다. Windows와 일반 사용자 계정에서는 Codex가 사용자 본인 권한으로 돌고, 시스템 폴더 쓰기는 Windows가 스스로 막습니다. Linux에서 root로 돌 때는 권한 프로필이 시스템·인증·AI 도구 설정 폴더를 읽기 전용으로 둡니다. 관리자 권한으로 띄운 Windows와 리뷰는 `workspace-write`, 핑퐁은 읽기 전용 그대로입니다.
+
+샌드박스 대신 지키는 것:
+
+- 요청서가 Codex에게 바꿔도 되는 범위를 정확히 적고, git 명령과 삭제는 다른 명령과 묶지 말고 따로 치라고 지시합니다
+- 승인할 사람이 없으면 Codex가 강제 삭제를 스스로 거부합니다
+- 선택: `references/codex_rescue_guard.rules`를 `~/.codex/rules/`에 복사하면 루트 삭제·git 기록 덮어쓰기·디스크·레지스트리·서비스·권한 상승 명령을 거부합니다(따로 친 명령일 때만)
+- 실행 전마다 작업 트리 전체의 git 복구 지점(`refs/codex-rescue/<스탬프>`)을 떠 두고, 보고서에 파일을 되돌리는 명령을 찍습니다
+
+예전처럼 묶으려면 `CR_SANDBOX=workspace-write`를 붙이십시오.
+
 ## Windows에서 파일 쓰기가 실패하면
 
 `Failed to write file ...` 이 반복되고, 같은 프로젝트인데 **특정 폴더에서만** 실패한다면 그 폴더의 소유자를 확인하십시오.

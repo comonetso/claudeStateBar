@@ -27,7 +27,12 @@
 #                         실행 전 확인(SKILL.md § 절차 2-1)에서 사용자가 고른 두 값을 **설정값과 같아도 늘** 붙인다
 #                         (2026-11-03, 1.18.2 — 예전엔 바꿨을 때만). 생략하면 새 대화는 codex 설정값, 실시간 되묻기는
 #                         bridge 가 config/read 로 채운다. 채우지 않으면 그 대화에 저장된 값으로 돌았다(261027_200406 실측).
-#   CR_SANDBOX=<모드>     read-only | workspace-write | danger-full-access (기본 workspace-write)
+#   CR_SANDBOX=<모드>     read-only | workspace-write | danger-full-access — 주면 그 값이 이긴다(묶어 돌릴 때)
+#                         🔓 비우면(1.19.0 · 2026-12-13): CONSULT·EDIT 와 그 되묻기는 풀린다 — Windows·root 아닌
+#                           POSIX 는 danger-full-access, root(서버)는 권한 프로필 codex_rescue_guard(디스크 쓰기 +
+#                           시스템·인증 폴더 읽기 전용), 관리자 권한 Windows 는 workspace-write. REVIEW 는 workspace-write.
+#                           아래 08-25 의 "danger-full-access 를 쓰지 마라"는 이 결정으로 바뀌었다(§ 수정·컨설팅은 샌드박스를 푼다)
+#   CR_GUARD_READONLY=<경로들>  root 보호 프로필에 더할 읽기 전용 경로(공백 구분)
 #                         ★ workspace-write 는 **디스크 전체 읽기 · cwd//tmp 쓰기**를 이미 준다
 #                           (2026-08-25 실측). cwd 밖 쓰기와 .git 쓰기는 여전히 막힌다.
 #                         ★ read-only 로 두면 Codex 는 아무것도 못 쓰고, 이 스크립트가 -o 로 받은
@@ -2737,6 +2742,124 @@ done
 unset _cr_pair _cr_slot _cr_text
 # 옛 review는 자체 프롬프트/고정 read-only라 허용 목록이 있으면 위에서 거부한다.
 
+# ── 🔓 수정·컨설팅은 샌드박스를 푼다 (2026-12-13 형님 결정 — 08-25 "danger-full-access 안 씀"을 바꿈) ──
+# workspace-write 는 cwd·/tmp 밖 쓰기를 막아 Flutter·Android 처럼 프로젝트 밖(SDK 잠금 파일·pub cache·Gradle)에
+# 쓰는 도구가 통째로 안 돌았다(Flutter 앱 실측: flutter --version 이 SDK 잠금 파일 쓰기 거부로 106초 헛돌았다).
+# 방향 = 옥죄지 않고 ① Claude 가 요청서로 범위를 강제 ② 정말 위험한 것만 막고 ③ 사고는 git 스냅샷으로 수습.
+# 막는 층(전부 2026-12-13 실측):
+#   · Windows(보통 권한) — 시스템 폴더·HKLM 쓰기는 Windows 가 거부한다(C:\Windows·Program Files·System32·HKLM)
+#   · Codex 자체 위험 판정 — approval never 에서 강제 삭제(rm -f/-rf · Remove-Item -Force · del /f · rd /s /q)를 실행 전 거부
+#   · ~/.codex/rules/codex_rescue_guard.rules — 루트·홈 통째 삭제, git reset --hard·clean·강제 push, 디스크·레지스트리·권한 상승,
+#     서비스 멈춤 등(prefix 규칙 — 인자 순서가 다르면 못 잡는다). 설치는 references/troubleshooting.md
+#   · root 로 도는 POSIX(서버) — OS 가 막아 주지 않으므로 전부 허용 대신 권한 프로필 `codex_rescue_guard`:
+#     디스크 전체 쓰기 + 시스템·인증·AI 도구 설정 폴더는 읽기만 + 네트워크(bwrap 실측: /etc·/usr·/var/lib·~/.ssh 쓰기 거부)
+#   · 관리자 권한으로 뜬 Windows — 시스템 폴더가 열리므로 풀지 않고 workspace-write 에 둔다
+# 리뷰와 CHAT 은 그대로다(형님 — 리뷰는 고칠 일이 없다). CR_SANDBOX 를 주면 그 값이 이긴다(예전처럼 묶기).
+CR_UNLOCK=0
+if [ -z "${CR_SANDBOX:-}" ]; then
+  case "$KIND" in
+    doc)      case "$MODE" in readonly|edit) CR_UNLOCK=1 ;; esac ;;
+    followup) [ "${PARENT_MODE:-}" != review ] && CR_UNLOCK=1 ;;
+  esac
+fi
+UNLOCKED_SB=""; UNLOCK_NOTE=""; GUARD_NAME="codex_rescue_guard"; GUARD_FS_TOML=""; GUARD_JSON=""
+if [ "$CR_UNLOCK" = 1 ]; then
+  if [ "$IS_WIN" = 1 ]; then
+    if net session >/dev/null 2>&1; then
+      UNLOCKED_SB=workspace-write
+      UNLOCK_NOTE="this Windows session is elevated (administrator) — kept workspace-write, because system folders would be writable"
+    else
+      UNLOCKED_SB=danger-full-access
+    fi
+  elif [ "$(id -u 2>/dev/null)" = 0 ]; then
+    UNLOCKED_SB=guard
+  else
+    UNLOCKED_SB=danger-full-access
+  fi
+fi
+if [ "$UNLOCKED_SB" = guard ]; then
+  # 없는 경로는 뺀다(프로필이 없는 경로를 받는지 보장이 없다). CR_GUARD_READONLY 로 더 넣을 수 있다(공백 구분).
+  # 🔴 샌드박스(bwrap)가 지나갈 수 없는 경로도 뺀다 — 안에서는 root 도 DAC 우회 권한이 없어 남의 700 홈 밑을
+  #    못 찾고, 목록에 하나라도 있으면 "bwrap: Can't find source path … Permission denied" 로 명령이 전부 안 뜬다
+  #    (2026-12-13 서버 실측 — 다른 계정의 700 홈 밑 .claude). 그런 곳은 샌드박스 안에서 어차피 손댈 수 없다.
+  cr_bwrap_reachable() {
+    local d="$1" u g m bit
+    while [ "$d" != / ] && [ -n "$d" ]; do
+      d=$(dirname -- "$d")
+      read -r u g m < <(stat -c '%u %g %a' -- "$d" 2>/dev/null) || return 1
+      m=${m: -3}
+      if [ "$u" = 0 ]; then bit=${m:0:1}; elif [ "$g" = 0 ]; then bit=${m:1:1}; else bit=${m:2:1}; fi
+      [ $(( bit & 1 )) = 1 ] || return 1
+    done
+    return 0
+  }
+  _cr_ro=$(for _d in /etc /usr /bin /sbin /lib /lib32 /lib64 /libx32 /boot /opt /var/lib \
+                    "$HOME/.ssh" "$HOME/.codex" "$HOME/.claude" "$HOME/.paseo" \
+                    /home/*/.ssh /home/*/.codex /home/*/.claude /home/*/.paseo ${CR_GUARD_READONLY:-}; do
+             [ -e "$_d" ] && cr_bwrap_reachable "$_d" && printf '%s\n' "$_d"; done | awk '!seen[$0]++')
+  _cr_toml='":root"="write"'; _cr_json='":root":"write"'
+  while IFS= read -r _d; do
+    [ -n "$_d" ] || continue
+    _e=${_d//\\/\\\\}; _e=${_e//\"/\\\"}
+    _cr_toml="$_cr_toml,\"$_e\"=\"read\""; _cr_json="$_cr_json,\"$_e\":\"read\""
+  done <<< "$_cr_ro"
+  GUARD_FS_TOML="{$_cr_toml}"
+  _cr_net=true; [ "${CR_NETWORK:-true}" = false ] && _cr_net=false
+  GUARD_JSON="{\"default_permissions\":\"$GUARD_NAME\",\"permissions.$GUARD_NAME.filesystem\":{$_cr_json},\"permissions.$GUARD_NAME.network\":{\"enabled\":$_cr_net}}"
+  GUARD_RO_LIST=$(printf '%s' "$_cr_ro" | tr '\n' ' ')
+  unset _cr_ro _cr_toml _cr_json _d _e
+fi
+# exec 경로에 붙일 보호 프로필 인자(-s 대신). sandbox_mode·sandbox_workspace_write 와 섞으면 옛 방식이 이긴다(공식 문서)
+cr_guard_args() {
+  set -- -c "default_permissions=\"$GUARD_NAME\"" -c "permissions.$GUARD_NAME.filesystem=$GUARD_FS_TOML"
+  if [ "${CR_NETWORK:-true}" = false ]; then set -- "$@" -c "permissions.$GUARD_NAME.network={enabled=false}"
+  else set -- "$@" -c "permissions.$GUARD_NAME.network={enabled=true}"; fi
+  printf '%s\0' "$@"
+}
+
+# ── 🛟 사고 수습용 git 스냅샷 (풀린 실행만) ─────────────────────────────────
+# 실행 직전의 작업 트리 전체(커밋 안 한 수정·새 파일 포함, .gitignore 대상 제외)를 임시 index 로 커밋 객체로 떠서
+# refs/codex-rescue/<스탬프> 에 둔다. 작업 트리·실제 index·HEAD·stash 는 건드리지 않는다. 14일 지난 것은 지운다.
+SNAP_REF=""
+if [ "$CR_UNLOCK" = 1 ] && [ "$IS_GIT" = 1 ] && [ -z "${CR_DRYRUN:-}" ]; then
+  _cr_idx=$(mktemp) && rm -f -- "$_cr_idx"
+  if _cr_tree=$( { git rev-parse -q --verify HEAD >/dev/null && GIT_INDEX_FILE="$_cr_idx" git read-tree HEAD; } ; \
+                 GIT_INDEX_FILE="$_cr_idx" git add -A -- . >/dev/null 2>&1 && GIT_INDEX_FILE="$_cr_idx" git write-tree 2>/dev/null ) \
+     && [ -n "$_cr_tree" ]; then
+    if git rev-parse -q --verify HEAD >/dev/null; then
+      _cr_commit=$(git commit-tree "$_cr_tree" -p HEAD -m "codex_rescue snapshot before $STAMP" 2>/dev/null)
+    else
+      _cr_commit=$(git commit-tree "$_cr_tree" -m "codex_rescue snapshot before $STAMP" 2>/dev/null)
+    fi
+    [ -n "$_cr_commit" ] && git update-ref "refs/codex-rescue/$STAMP" "$_cr_commit" 2>/dev/null && SNAP_REF="refs/codex-rescue/$STAMP"
+  fi
+  rm -f -- "$_cr_idx"
+  [ -n "$SNAP_REF" ] || echo "⚠️ git snapshot failed — this run has no restore point (the run goes on)" >&2
+  _cr_cut=$(( $(date +%s) - 14*86400 ))
+  git for-each-ref --format='%(committerdate:unix) %(refname)' refs/codex-rescue/ 2>/dev/null \
+    | while read -r _t _r; do [ "${_t:-0}" -lt "$_cr_cut" ] && git update-ref -d "$_r" 2>/dev/null; done
+  unset _cr_idx _cr_tree _cr_commit _cr_cut
+fi
+
+# ── 풀린 실행의 범위 규칙 — 샌드박스 대신 요청서가 강제한다 ─────────────────
+if [ "$CR_UNLOCK" = 1 ] && [ -n "$PROMPT" ] && [ "$UNLOCKED_SB" != workspace-write ]; then
+  PROMPT="$PROMPT
+
+── what you may change in this run (no sandbox boundary — these rules are the boundary) ──
+- This run is not confined to the project folder. That is so build and analysis tools work (flutter, dart, gradle, npm, pip …
+  write their own SDK locks, caches and build outputs outside it). Let those tools write where they normally do.
+- Change **only** what this request asks for, inside this project (the workbench folder the request names is yours to use).
+  Do not edit files outside the project yourself, and do not create, move or delete files the request does not need.
+- Do not commit, push, reset, rebase, stash or switch branches. Do not change global settings (shell profiles, registry,
+  ~/.codex, ~/.claude, ~/.ssh, system services, installed system software).
+- Never delete a folder you did not create in this run. If something must go, name it in your reply instead.
+- Some commands are refused before they run (forced deletes, root deletes, git history rewrites, disk and system commands).
+  A refusal is final — do not look for another way to do the same thing; report it.
+- Run every git command and every delete as a command of its own — never chained after other commands, variables or
+  pipes in one script. The safety check reads a standalone command; inside a longer script it cannot.
+- A restore point of the whole working tree was saved before this run started."
+fi
+
 if [ "$KIND" = review ]; then
   # 🔴 `codex exec review` 에는 `-s`(샌드박스)도 `-C`(작업 디렉토리)도 **없다.**
   #    항상 read-only 이고 cwd 를 기준으로 돈다. 이미 ROOT 로 cd 했으므로 cwd 가 맞다.
@@ -2763,7 +2886,18 @@ elif [ "$KIND" = followup ]; then
   # 일반 되묻기는 read-only다. EDIT/측정 턴도 응답 문서는 **스크립트가** `-o` 회수분으로
   # 이어 붙인다. 그래서 read-only 고정이 가능하고, 동시에 1턴 원문이 훼손될 수 없다.
   # cwd 는 이미 ROOT 다(위 `cd "$ROOT"`) — 그래서 `-C` 없이도 맞다.
-  if [ "$FUP_EDIT" = 1 ] || [ "$FUP_NET" = 1 ]; then
+  if [ "$UNLOCKED_SB" = danger-full-access ]; then
+    # 2026-12-13: 컨설팅·수정의 되묻기는 1턴과 같이 풀린다(위 § 수정·컨설팅은 샌드박스를 푼다)
+    SANDBOX_RAW=danger-full-access
+    SANDBOX="danger-full-access (follow-up · -c sandbox_mode — OS user rights + guard rules)"
+    set -- codex exec resume "$THREAD" --skip-git-repo-check --json \
+           -c sandbox_mode="danger-full-access" -o "$LASTMSG_W"
+  elif [ "$UNLOCKED_SB" = guard ]; then
+    SANDBOX_RAW=guard
+    SANDBOX="guard profile $GUARD_NAME (follow-up · disk writable · read-only: ${GUARD_RO_LIST})"
+    set -- codex exec resume "$THREAD" --skip-git-repo-check --json -o "$LASTMSG_W"
+    while IFS= read -r -d '' _a; do set -- "$@" "$_a"; done < <(cr_guard_args)
+  elif [ "$FUP_EDIT" = 1 ] || [ "$FUP_NET" = 1 ] || [ "$UNLOCKED_SB" = workspace-write ]; then
     # EDIT(edit: yes + CR_ALLOW_EDIT) 또는 측정(net: yes + CR_ALLOW_NET)만 쓰기를 푼다. 위 검증을 통과해야 여기 온다.
     # 네트워크는 1턴 EDIT 와 같은 규칙이다(CR_NETWORK=false 로 끈다).
     SANDBOX_RAW=workspace-write
@@ -2786,8 +2920,17 @@ else
   #    넘길 순수 값을 따로 보존한다 — 끼어들기 경로(§ CR_LIVE_STEER)의 `--sandbox` 가 이 값을
   #    쓴다. `$SANDBOX` 를 그대로 넘기면 `workspace-write +net` 이 가서 중계기가 거부한다.
   SANDBOX_RAW="${CR_SANDBOX:-workspace-write}"
+  [ -n "$UNLOCKED_SB" ] && SANDBOX_RAW="$UNLOCKED_SB"
   SANDBOX="$SANDBOX_RAW"
-  set -- codex exec --skip-git-repo-check --json -s "$SANDBOX_RAW" -C "$ROOT_W" -o "$LASTMSG_W"
+  if [ "$SANDBOX_RAW" = guard ]; then
+    SANDBOX="guard profile $GUARD_NAME (disk writable · read-only: ${GUARD_RO_LIST})"
+    set -- codex exec --skip-git-repo-check --json -C "$ROOT_W" -o "$LASTMSG_W"
+    while IFS= read -r -d '' _a; do set -- "$@" "$_a"; done < <(cr_guard_args)
+  else
+    [ "$SANDBOX_RAW" = danger-full-access ] && [ "$CR_UNLOCK" = 1 ] \
+      && SANDBOX="danger-full-access (no OS sandbox — OS user rights + Codex dangerous-command check + guard rules)"
+    set -- codex exec --skip-git-repo-check --json -s "$SANDBOX_RAW" -C "$ROOT_W" -o "$LASTMSG_W"
+  fi
 
   # ── 🟢 네트워크 해금 (2026-08-25 사용자 결정) ────────────────────
   #
@@ -2809,7 +2952,8 @@ else
   #    CR_NET_POST 목록만 시험 쓰기를 허용한다. 문구와 사후 감사는 예방 방화벽이 아니다.
   #    Codex 0.163.0 프록시는 주소별 메서드 예외와 Windows 실효성을 검증하지 못해 붙이지 않는다.
   #    실행 끝 events+작업대 정적 감사를 확인해라. 끄려면 CR_NETWORK=false.
-  if [ "$SANDBOX" != "read-only" ] && [ "${CR_NETWORK:-true}" != "false" ]; then
+  # 2026-12-13: workspace-write 일 때만 붙인다. 전부 허용은 원래 열려 있고, 보호 프로필에 붙이면 옛 방식이 이긴다.
+  if [ "$SANDBOX_RAW" = workspace-write ] && [ "${CR_NETWORK:-true}" != "false" ]; then
     set -- "$@" -c "sandbox_workspace_write.network_access=true"
     SANDBOX="$SANDBOX +net"
   fi
@@ -2933,7 +3077,9 @@ if [ "$LIVE_STEER_ON" != 1 ] && [ "${CR_LIVE_STEER:-}" = "1" ] && [ "$LIVE_MODE_
   fi
 fi
 if [ "$LIVE_STEER_ON" = 1 ]; then
-  if [ "$LIVE_NET" = 1 ]; then
+  if [ "${SANDBOX_RAW:-}" = danger-full-access ] || [ "${SANDBOX_RAW:-}" = guard ]; then
+    SANDBOX_SHOWN="$SANDBOX (live-steer path)"
+  elif [ "$LIVE_NET" = 1 ]; then
     SANDBOX_SHOWN="${SANDBOX_RAW} +net (live-steer path · turn/start sandboxPolicy)"
   else
     SANDBOX_SHOWN="${SANDBOX_RAW:-read-only} (live-steer path · no network)"
@@ -2972,7 +3118,7 @@ if [ -n "${CR_DRYRUN:-}" ]; then
   echo "run dir  : $RUN_DIR"
   if [ "$LIVE_STEER_ON" = 1 ]; then
     echo "path     : live steer (app-server) — the prompt below goes to the bridge via --prompt-file"
-    echo "bridge   : --sandbox ${SANDBOX_RAW:-read-only}$([ "$LIVE_NET" = 1 ] && printf ' --network')${CR_MODEL:+ --model $CR_MODEL}${CR_EFFORT:+ --effort $CR_EFFORT}"
+    echo "bridge   : --sandbox ${SANDBOX_RAW:-read-only}$([ "$LIVE_NET" = 1 ] && printf ' --network')${GUARD_JSON:+ --guard-json $GUARD_JSON}${CR_MODEL:+ --model $CR_MODEL}${CR_EFFORT:+ --effort $CR_EFFORT}"
     [ "$KIND" = followup ] && echo "resume   : --resume-thread $THREAD --turn-seq $FUP_TURN   (original request: $PARENT_REQ)"
     printf '(on the old path): '; printf '%q ' "$@"; echo
   else
@@ -3118,6 +3264,7 @@ if [ -n "$LIVE_BRIDGE" ]; then
     --cwd "$ROOT" \
     --scratch-rel "$SCRATCH_REL" \
     --sandbox "${SANDBOX_RAW:-read-only}" \
+    ${GUARD_JSON:+--guard-json "$GUARD_JSON"} \
     ${CR_MODEL:+--model "$CR_MODEL"} \
     ${CR_EFFORT:+--effort "$CR_EFFORT"} \
     2>"$ERRLOG"
@@ -3660,7 +3807,17 @@ case "$SANDBOX" in
     echo "      cannot see that in principle** (it is a \`find .\` from the cwd)."
     echo "      Do not read 'no changes' above as 'outside the cwd is safe' — it means nothing was checked there."
     echo "      Go through the shell and apply_patch arguments in $LOGD/${STAMP}_events.jsonl yourself." ;;
+  guard\ profile*)
+    echo
+    echo "   🟡 this run used the guard profile — the disk outside the cwd was writable except the read-only folders listed"
+    echo "      in the sandbox line. The detection above only looks inside the cwd: check the shell and apply_patch arguments in"
+    echo "      $LOGD/${STAMP}_events.jsonl for writes elsewhere." ;;
 esac
+if [ -n "$SNAP_REF" ]; then
+  echo "   🛟 restore point (the working tree just before this run, uncommitted and new files included): $SNAP_REF"
+  echo "      one file back:   git restore --source=$SNAP_REF --worktree -- <file>"
+  echo "      see what moved:  git diff $SNAP_REF --stat     (files Codex created are not in it — delete those by name)"
+fi
 
 echo
 echo "🔴 What Claude does next:"
