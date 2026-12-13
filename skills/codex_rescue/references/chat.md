@@ -75,7 +75,7 @@ For when you and the user want **another view once**, asked and answered on the 
 | call | `run_in_background: true` | **synchronous** |
 | request | CONSULT · EDIT need one | none — the question is the argument |
 | progress panel | shown as a card | **not shown** (writes no events to `.log/`) |
-| permission | workspace-write | **read-only, fixed** |
+| permission | unsandboxed (CONSULT·EDIT, 1.19.0) / workspace-write (REVIEW) | **read-only, fixed** |
 | change detection | scanned | **none** — nothing can be written |
 | where the user reads | document / panel | **the chat** |
 

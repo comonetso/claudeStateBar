@@ -1,0 +1,45 @@
+# codex_rescue_guard.rules — commands Codex must never run unattended (2026-12-13)
+# Source: the codex-rescue plugin, references/codex_rescue_guard.rules. Install by copying it to ~/.codex/rules/
+# (Codex reads *.rules there; restart Codex after a change). Check a command: codex execpolicy check --rules <file> -- <cmd>
+# Add your own drive or home paths in a second file next to it, e.g. ~/.codex/rules/codex_rescue_guard_local.rules.
+# Loaded by every Codex session on this machine (codex_rescue, Paseo Codex conversations, the Codex app).
+# Plain git commit/push stay allowed (Paseo Codex /finish uses them). Forced deletion (rm -f/-rf, Remove-Item -Force,
+# del /f, rd /s /q) is already refused by Codex's own dangerous-command check when approvals are off.
+# Prefix rules match argument order literally — a flag in another position is not caught. The request rules
+# Claude writes, the sandbox (servers) and the git snapshot are the other layers.
+
+ROOTS = ["/", "/*", "~", "~/", "$HOME", "$env:USERPROFILE", "C:", "C:\\", "C:/", "C:\\Users",
+         "D:", "D:\\", "D:/", "E:\\", "F:", "F:\\", "F:/", "/root", "/home", "/etc", "/usr", "/var",
+         "/opt", "/boot", "/srv"]
+
+# ── git: history or work that cannot be recovered ──
+prefix_rule(pattern = ["git", "reset", "--hard"], decision = "forbidden", justification = "discards uncommitted work")
+prefix_rule(pattern = ["git", "clean"], decision = "forbidden", justification = "deletes untracked files")
+prefix_rule(pattern = ["git", "push", ["--force", "-f", "--force-with-lease", "--mirror", "--delete", "-d", "--prune"]], decision = "forbidden", justification = "rewrites or deletes remote history")
+prefix_rule(pattern = ["git", "stash", ["drop", "clear"]], decision = "forbidden", justification = "deletes stashed work")
+prefix_rule(pattern = ["git", "branch", ["-D", "--delete"]], decision = "forbidden", justification = "deletes a branch")
+prefix_rule(pattern = ["git", ["checkout", "restore"], "."], decision = "forbidden", justification = "discards all working-tree changes")
+prefix_rule(pattern = ["git", "checkout", "--", "."], decision = "forbidden", justification = "discards all working-tree changes")
+prefix_rule(pattern = ["git", ["filter-branch", "filter-repo"]], decision = "forbidden", justification = "rewrites history")
+prefix_rule(pattern = ["git", "reflog", "expire"], decision = "forbidden", justification = "removes the recovery trail")
+prefix_rule(pattern = ["git", "update-ref", "-d"], decision = "forbidden", justification = "deletes a ref")
+
+# ── deleting a drive, a home or a system root (non-forced forms; forced ones are refused by Codex itself) ──
+prefix_rule(pattern = [["Remove-Item", "rm", "rd", "rmdir", "del", "erase", "ri"], ROOTS], decision = "forbidden", justification = "deletes a drive, home or system root")
+prefix_rule(pattern = [["Remove-Item", "rm", "ri"], ["-Recurse", "-r", "-R", "--recursive", "-Path", "-LiteralPath"], ROOTS], decision = "forbidden", justification = "deletes a drive, home or system root")
+
+# ── disks, boot, OS state ──
+prefix_rule(pattern = [["format", "format.com", "diskpart", "bcdedit", "vssadmin", "cipher", "takeown", "icacls"]], decision = "forbidden", justification = "changes disks, boot, ownership or permissions")
+prefix_rule(pattern = [["shutdown", "Stop-Computer", "Restart-Computer", "reboot", "poweroff", "halt"]], decision = "forbidden", justification = "stops the machine")
+prefix_rule(pattern = ["reg", ["delete", "add", "import", "restore", "load", "unload", "copy"]], decision = "forbidden", justification = "changes the registry")
+prefix_rule(pattern = [["Stop-Service", "Remove-Service", "Set-Service", "Set-ExecutionPolicy"]], decision = "forbidden", justification = "changes services or system policy")
+prefix_rule(pattern = [["sudo", "gsudo", "runas"]], decision = "forbidden", justification = "elevation")
+prefix_rule(pattern = ["Start-Process", "-Verb", "RunAs"], decision = "forbidden", justification = "elevation")
+prefix_rule(pattern = [["mkfs", "mkfs.ext4", "mkfs.xfs", "mkfs.vfat", "mke2fs", "wipefs", "fdisk", "sfdisk", "parted", "dd", "chattr"]], decision = "forbidden", justification = "changes disks or file attributes")
+prefix_rule(pattern = ["init", ["0", "6"]], decision = "forbidden", justification = "stops the machine")
+prefix_rule(pattern = ["systemctl", ["stop", "restart", "disable", "mask", "kill", "poweroff", "reboot", "halt", "isolate"]], decision = "forbidden", justification = "stops or changes a running service")
+prefix_rule(pattern = ["pm2", ["stop", "delete", "kill", "restart", "reload"]], decision = "forbidden", justification = "stops or changes a running service")
+prefix_rule(pattern = [["userdel", "useradd", "usermod", "passwd", "chpasswd", "visudo"]], decision = "forbidden", justification = "changes accounts")
+prefix_rule(pattern = ["crontab", "-r"], decision = "forbidden", justification = "deletes scheduled jobs")
+prefix_rule(pattern = ["iptables", ["-F", "--flush", "-X", "-P"]], decision = "forbidden", justification = "changes the firewall")
+prefix_rule(pattern = ["ufw", ["disable", "reset"]], decision = "forbidden", justification = "changes the firewall")

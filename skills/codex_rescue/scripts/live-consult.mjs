@@ -480,9 +480,23 @@ async function cmdRun(opts, lib) {
     //    값이 안 넘어왔을 때 조용히 쓰기 권한을 주는 쪽으로 기우는 것은 fail-open 이다.
     const sandbox = opts['sandbox'] === undefined || opts['sandbox'] === true
         ? 'read-only' : String(opts['sandbox']);
-    if (!['read-only', 'workspace-write'].includes(sandbox)) {
-        fail(EXIT.USAGE, `--sandbox must be read-only or workspace-write: ${sandbox}`);
+    if (!['read-only', 'workspace-write', 'danger-full-access', 'guard'].includes(sandbox)) {
+        fail(EXIT.USAGE, `--sandbox must be read-only, workspace-write, danger-full-access or guard: ${sandbox}`);
     }
+    // guard (2026-12-13): a named permission profile instead of a sandbox mode — the whole disk writable, system and
+    // credential folders read-only (root on Linux servers, where the OS does not protect them). send.sh builds the
+    // profile as config overrides (dotted keys, the same ones it passes to exec with -c) and hands them over as JSON.
+    // thread/start and thread/resume then get `config` and no `sandbox` — a sandbox mode would win over the profile.
+    let guardConfig = null;
+    if (sandbox === 'guard') {
+        const raw = opts['guard-json'];
+        if (raw === undefined || raw === true) fail(EXIT.USAGE, '--sandbox guard needs --guard-json <config overrides as JSON>');
+        try { guardConfig = JSON.parse(String(raw)); } catch { fail(EXIT.USAGE, '--guard-json is not valid JSON'); }
+        if (!guardConfig || typeof guardConfig !== 'object' || typeof guardConfig.default_permissions !== 'string') {
+            fail(EXIT.USAGE, '--guard-json must set default_permissions');
+        }
+    }
+    const sandboxParams = guardConfig ? { config: guardConfig } : { sandbox };
 
     // 실행 전 확인에서 사용자가 고른 모델·추론 수준 (2026-09-13). 없으면 codex 설정값을 쓴다.
     // 허용값은 모델마다 달라(스키마: "모델이 알려주는 비어 있지 않은 문자열") 목록으로 막지 않고
@@ -571,7 +585,7 @@ async function cmdRun(opts, lib) {
         out(`request (win): ${winPath(requestFile)}`);
         out(`working dir  : ${cwd}`);
         out(`thread       : ${resumeThread ? `resume thread/resume ${resumeThread} (turn ${turnSeq})` : 'new thread/start'}`);
-        out(`sandbox      : ${sandbox}${network ? ' +net (turn/start sandboxPolicy.networkAccess)' : ''}   (approvalPolicy=never, fixed)`);
+        out(`sandbox      : ${sandbox}${network ? ' +net (turn/start sandboxPolicy.networkAccess)' : ''}${guardConfig ? ` (profile ${guardConfig.default_permissions} via thread config)` : ''}   (approvalPolicy=never, fixed)`);
         out(`prompt       : ${promptFile ? promptFile + '   (file made by send.sh)' : 'built-in CONSULT prompt (no --prompt-file)'}`);
         // 생략은 "설정값"이 아니다 — 이어받기에서는 그 대화에 저장된 값이 쓰여서 차례 전에 config/read 로 채운다(아래 5-b).
         const omitted = resumeThread ? '(omitted — filled from config/read before the turn)' : '(omitted — a new thread uses the codex config)';
@@ -891,14 +905,14 @@ async function cmdRun(opts, lib) {
             th = await conn.request('thread/resume', {
                 threadId: resumeThread,
                 cwd,
-                sandbox,
+                ...sandboxParams,
                 approvalPolicy: 'never',
                 excludeTurns: true
             });
         } else {
             th = await conn.request('thread/start', {
                 cwd,
-                sandbox,
+                ...sandboxParams,
                 // 🔴 기존 CONSULT 의 동작을 보존한다. exec 에서는 never 로 고정돼 있었고,
                 //    여기서 완화하면 "승인을 누를 사람이 없는데 승인을 기다리는" 상태가 생긴다.
                 approvalPolicy: 'never'
@@ -1580,7 +1594,8 @@ function printHelp() {
         '  --steers-log <path>           steer record (required)',
         '  --stamp <stamp>              (required)',
         '  --cwd <working dir>          (required)',
-        '  --sandbox read-only|workspace-write   default read-only',
+        '  --sandbox read-only|workspace-write|danger-full-access|guard   default read-only',
+        '  --guard-json <json>           with --sandbox guard: config overrides that define and select the permission profile',
         '  --prompt-file <path>          prompt body; send.sh builds it per mode',
         '                                (omitted: built-in CONSULT prompt — for older callers)',
         '  --network                     allow network (turn/start sandboxPolicy). workspace-write only',

@@ -79,6 +79,19 @@ Copying this folder to `~/.claude/skills/codex_rescue/` still works, but that co
 
 `/skill_cp_install deploy` is a *different*, separate skill some setups use to push their local `~/.claude/skills/` and `~/.claude/commands/` to their own remote servers over SSH. It has nothing to do with getting `codex_rescue` in the first place, and most installs will never touch it.
 
+## Permissions (1.19.0)
+
+Consultations, fixes and their follow-ups run **without a sandbox**, so build tools that write outside the project (Flutter's SDK lock, pub cache, Gradle) work. On Windows and as a normal user Codex has your own rights — Windows refuses system-folder writes by itself. As root on Linux a permission profile keeps system, credential and AI-tool settings folders read-only. An elevated Windows session and reviews stay in `workspace-write`; ping-pong stays read-only.
+
+The guard instead of the sandbox:
+
+- the request names exactly what Codex may change, and tells it to run git commands and deletes as standalone commands
+- Codex refuses forced deletes by itself when nobody can approve
+- optional: copy `references/codex_rescue_guard.rules` to `~/.codex/rules/` — it refuses root deletes, git history rewrites, disk, registry, service and elevation commands (only when run as a standalone command)
+- a git restore point of the whole working tree (`refs/codex-rescue/<stamp>`) is saved before each run, and the report prints the command that brings a file back
+
+Set `CR_SANDBOX=workspace-write` to confine a run the old way.
+
 ## If writes fail on Windows
 
 If `Failed to write file ...` repeats and it only happens in **one particular folder** of an otherwise working project, check that folder's owner.
