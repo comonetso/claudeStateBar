@@ -31,8 +31,10 @@ Which runs get which questions:
 2. **Reasoning — 4 slots.** First: the query output's `reasoning first slot` (your Codex config; the model's own default only when slot 1 doesn't offer that level), `(recommended)`. Then one level lower, one higher, two lower, in the query output's listed order. At an end of the list, fill from the other side (current `low` ⇒ low / medium / high / xhigh). 🔴 **Never put `ultra` in a slot** (maximum reasoning with automatic task delegation) — it is reachable only through "Other". Descriptions are the official ones.
 3. **Depth — shallow / normal / deep.** Put your judgement first, `(recommended)`, with a one-line reason in the question:
    - **shallow**: confirmation questions · the files to look at can be named · a narrow diff review
-   - **normal**: everything else. EDIT is normal by default
-   - **deep**: unknown cause · the previous turn went in circles · design trade-offs · refutation · a pre-release check · the user asked for care ("꼼꼼히", "확실히", "검증", "놓치지 말고", "carefully", "make sure")
+   - **normal**: everything else. EDIT is normal by default. A **목록 반증** (a list you built, Codex finds what's missing or wrong) and a **변경 전 검증** are normal too, with the scope named in the request — you gather the facts yourself; Codex checks them
+   - **deep**: unknown cause · the previous turn went in circles · design trade-offs · a pre-release check · the user asked for care ("꼼꼼히", "확실히", "검증", "놓치지 말고", "carefully", "make sure")
+
+   (2026-12-20 user decision: "refutation" used to be on the deep list, so a full-audit refutation ran deep — Codex kept reopening the same crontab, processes and access logs for over 20 minutes after the list was done, and weighted its findings heavier than the user would.)
 
    Each description says what that depth makes Codex do (the texts are in request-template.md "조사 깊이 문안").
 4. **Limit warning, never an automatic change.** If the line of the combination about to run shows `→ over the baseline` in the query output, put one warning line at the top of the model question (e.g. "this combination once used +5%, more than today's share of 3.1%"). Limit already reached ⇒ say so at the top of the model question. No record, query failed, or no windows ⇒ no warning line.

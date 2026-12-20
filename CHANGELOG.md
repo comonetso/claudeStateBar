@@ -123,6 +123,20 @@ optional rules file (`references/codex_rescue_guard.rules` → `~/.codex/rules/`
 git history rewrites and disk, registry, service and elevation commands, and a git restore point of the
 whole working tree is saved before each run with the command to bring a file back.
 
+codex-rescue 1.20.0 (2026-12-20) keeps Codex's suggestions from quietly adding limits you never chose.
+Input checks, rejection conditions, thresholds, retries, blocks and format restrictions change how the
+system behaves, so Codex now lists them apart under "new limits this proposal adds", and Claude's review
+puts each one in a fourth group, your decision, with what it blocks, how often that really happens and
+what leaving it out would cost — adopted code goes in without them until you choose. In one real case such
+checks went live inside an adopted page although only a number entry screen had been decided. The request
+also says what kind of job it is — a stuck problem, a design to attack, a list to check for what is missing
+or wrong, or a change about to go in — instead of telling Codex to dig freely every time, and carries your
+own principles for the job ("keep it simple", "port the legacy as it is") word for word near the top.
+Claude checks where Codex's "must" items are really used before raising them, asks you before spending
+another turn on a rare case, and recommends deep only for unknown causes, design trade-offs and
+pre-release checks; edge cases found at deep are reported, and guards against them are proposed only with
+evidence of how often they occur.
+
 ## [1.17.2] - 2026-10-22
 
 The workflow, background-task, Codex progress and Codex chat panels are now tabs of one panel, Claude

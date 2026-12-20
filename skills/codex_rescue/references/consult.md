@@ -73,6 +73,8 @@
    🔴 **Never reintroduce "write it self-contained".** That wording made Codex treat the request as the edge of the world: it listed a recording on a server with `find`, never opened it, and ended with "send more data". (`workspace-write` can read the whole disk.)
 
 7. **Write the request file** from `${CLAUDE_SKILL_DIR}/references/request-template.md`. Put the **complete real path** in frontmatter `response_path` — `send.sh` reads it and stops without it. `subject` is a one-line title of about 20 characters, in the user's language; the Claude State Bar progress panel shows it as the card title (without it the card shows the slug).
+   - **Pick the request's nature** (request-template.md "요청 성격 문안") by what you actually want back: a cause you can't find → 막힌 문제 조사 · a plan to attack → 설계 반박 · a list you built from the sources → 목록 반증 · a change about to go in → 변경 전 검증. Facts you can gather yourself, gather yourself first; give Codex the narrow job.
+   - **Fill `## 사용자가 정한 원칙`** with the user's principles that bear on this job, verbatim, from this conversation, the project CLAUDE.md and memory. Look for them every time — Codex designs heavy when it doesn't know them.
 
 8. **Launch `send.sh` detached, then watch it** — this is the handoff. Never make the user paste anything.
 

@@ -233,6 +233,13 @@ choice, so type it in if you want it. For the depth (shallow, normal or deep), C
 task, recommends one and says why in a line. The depth you pick goes into the request and sets how far
 Codex digs. The old "narrow the investigation" choice is now "shallow".
 
+The request also says what kind of job it is — a stuck problem to investigate, a design to attack, a list
+Claude built to check for what is missing or wrong, or a change about to go in — so a narrow job is not
+dug wide, and it carries your principles for the job word for word near the top. When Codex proposes a
+new limit (an input check, a rejection condition, a threshold, a retry, a block), Claude never adopts it:
+it comes to you as a decision with what it blocks, how often that really happens and what leaving it out
+would cost (1.20.0).
+
 Limits only produce a warning. If the combination about to run once used more in a single run than
 the line below, the question opens with a one-line warning, and whether to change anything is up to
 you. The line depends on which limits apply, not on the plan's name.

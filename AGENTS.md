@@ -76,3 +76,12 @@ This extension is **published to the Marketplace**, so end users read the bundle
 - **Pure bug-fix patches** with no user-visible feature/behavior change don't need README edits — a `CHANGELOG.md` entry is enough.
 
 Rule of thumb: if a user's mental model of what the extension does would change, both READMEs must reflect it before the tag is pushed.
+
+### Claude and Codex get the same tooling (owner's rule, 2026-12-15)
+
+Whenever you add or change anything Claude uses — a skill, slash command, hook, plugin, MCP server or global rule — apply the same change to Codex in the same piece of work, on every machine the Claude change reaches. Do not finish with only one side done.
+
+- The Claude side (`~/.claude/`) stays the single source; Codex gets generated copies through codex-bridge (`~/.claude/codex-bridge/sync.mjs`). Codex reads skills from `~/.agents/skills`.
+- If you are Codex and change Claude tooling, mirror it to the Claude source too, then run the sync.
+- If something cannot work in Codex, say so in the report with the reason — never skip it silently.
+- `CLAUDE.md` in this folder is the full project guide (this file is an older public copy); read it at session start.

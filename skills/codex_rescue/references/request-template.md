@@ -6,6 +6,16 @@
 
 Always include `## 조사 깊이 — <얕게|보통|깊게>` for the depth chosen in §2-1 (preflight.md): copy exactly one block from "조사 깊이 문안" at the end of this file, in the place marked in the template.
 
+Always include `## 이 요청의 성격 — <…>`: copy exactly one block from "요청 성격 문안" at the end of this file (2026-12-20 user decision — one "I'm stuck, dig freely" premise for every job made Codex dig wide and deep even when only a design rebuttal, a list check or a pre-change check was wanted):
+- **막힌 문제 조사** — a cause you can't find (the old default)
+- **설계 반박** — you have a plan and want it attacked before acting
+- **목록 반증** — you built a list from the sources yourself; Codex finds only what is missing or wrong
+- **변경 전 검증** — a change you are about to apply; Codex checks it changes only what is intended
+
+For 설계 반박 · 목록 반증 · 변경 전 검증, fold the sections that don't fit (계측치와의 대조 · 대표 사례와 대조군 · 완료 게이트 G2·G3) into one `해당 없음` line each.
+
+`## 사용자가 정한 원칙` — copy, **verbatim**, the principles and policies the user has set that bear on this job: from this conversation, the project CLAUDE.md and memory (e.g. "keep it simple", "port the legacy as it is", "add no new checks or guards"). Don't paraphrase and don't invent; give the source. None ⇒ one `없음` line. It sits near the top on purpose: Codex anchors on what it reads first, and a request with the user's principles at the top came back with a design of no server code and no restart where the one without them proposed a new server branch and a restart (2026-12-20).
+
 ## readonly (default)
 
 ```markdown
@@ -20,17 +30,15 @@ response_path: docs/codex_rescue/<260726_014119>_response_<mms-jar-encoding>.md
 
 # Codex 요청 — <한 줄 제목>
 
-## 이 요청의 성격 — 독립 조사 위임
-나(Claude)는 이 문제에서 막혔다. 너에게 **이 사건을 직접 조사해 달라**고 부탁한다.
+## 이 요청의 성격 — <막힌 문제 조사|설계 반박|목록 반증|변경 전 검증>     ← 맨 아래 "요청 성격 문안"에서 고른 하나를 그대로 넣는다
 
-이 문서는 사건 개요서지 정답의 범위가 아니다. 내가 정리한 자료 안에서만 답을 찾을 이유가 없다 —
-**나는 이미 그 안에서 답을 못 찾았다.** 같은 자료를 같은 방식으로 읽으면 같은 결론에 도달한다.
-아래에 원본 경로를 적어 두었으니 **직접 열어서 네 방법으로 다시 봐라.**
+## 사용자가 정한 원칙     ← 이 일에 걸린 사용자의 원칙·정책 원문. 네 제안은 이 안에서 한다
+> "<사용자 원칙 원문 그대로>"
 
-- **원본이 내 요약과 충돌하면 원본이 이긴다.**
-- 내 가설은 검토 대상일 뿐 **분석의 출발점도 경계도 아니다.**
-- 필요한 계산·정렬·파싱은 직접 실행해라. 산출물은 `docs/codex_rescue/.scratch/<스탬프>/` 에
-  마음껏 만들어라 — 개수·크기 제한 없고 지우지 않아도 된다.
+- 출처: <이 대화 / CLAUDE.md / 메모리 — 어디서 옮겼나>
+- 🔴 이 원칙과 부딪히는 안을 내야 한다면 **부딪힌다고 밝히고 따로** 적어라. 원칙을 조용히 넘지 마라.
+
+(정한 원칙이 없으면 `없음` 한 줄)
 
 ## 사용자가 직접 관측한 것     ← 코드·로그·DB 어디에도 없다. 가장 강한 증거다
 아래는 **사용자가 자기 감각으로 확인해 말한 것**을 원문 그대로 옮긴 것이다.
@@ -132,6 +140,8 @@ G3 가 핵심 판별식이다 — 원인 가설이 맞으면 **과거의 실패�
 3. **현재 계측이 이 증상을 포착하고 있나?** 사각지대가 있으면 그것부터.
 4. 네가 보는 근본 원인. 그리고 내 가설과 어디서 갈라지는지.
 5. 이 버전 기준 수정 방법을 before/after 코드로. (적용은 내가 한다)
+   🔴 수정안은 **원본·현재 동작을 그대로 두는 것**이 기본이다. 새 입력 검사·거절 조건·임계값·재시도·차단·형식 제한은
+   수정 코드에 섞지 말고 답변 `이 안이 새로 들이는 제한` 칸에만 따로 적어라 — 그것은 코드 품질이 아니라 업무 동작을 바꾸는 정책이고, 정하는 사람은 사용자다.
 6. 대안이 여럿이면 장단점 비교 + 이 케이스 추천. 관련 함정·주의점.
 7. **확신도** — 추측과 확인을 구분해서.
    ⚠️ **"확신이 없다"는 조사를 멈출 이유가 아니다.** 확신을 올릴 읽기 전용 검증이
@@ -149,11 +159,15 @@ G3 가 핵심 판별식이다 — 원인 가설이 맞으면 **과거의 실패�
 3. `네가 보는 근본 원인` — 원본 증거를 근거로.
 4. `내 가설에 대한 판정` — 동의 / 부분 동의 / 기각 + 이유. **짧게.**
 5. `수정 방법 (before → after)` · `대안 비교와 추천` · `함정·주의점`
+5-1. `이 안이 새로 들이는 제한` — 원본·현재 동작과 달라지는 입력 검사·거절 조건·임계값·재시도·차단·형식 제한을 **하나씩**:
+   무엇을 · 어디서 · 실제로 얼마나 자주 생기는 경우를 막는지(근거 — 모르면 "모름"), 안 넣으면 무슨 손해인지. 없으면 "없음".
 6. `완료 게이트 자기판정` — G1~G6 각각 **충족 / 미충족 + 한 줄 근거**
 7. `확신도와 남은 불확실성` — 원인이 미확정이면 **무엇이 미확정인지** 정확히 갈라 적어라.
 8. `이 머신에서 접근 불가한 자료` — 없으면 "없음".
    🔴 위 `지금 바로 열 수 있는 원본` 에 적힌 항목은 **여기 쓸 수 없다.**
    여기에 쓰려면 접근을 먼저 시도하고 **실패한 명령과 에러 메시지를 그대로** 함께 적어라.
+9. `사용자가 정할 것` — 네가 정할 수 없는 정책·우선순위·중요도(무엇을 꼭 옮길지, 무엇을 막을지)는 여기에 따로 모아라.
+   "반드시"·"위험" 같은 무게는 근거(실제로 쓰는 곳·빈도)가 있을 때만 붙이고, 근거를 함께 적어라. 없으면 "없음".
 
 ## 작업 규칙 — 경계선은 하나다
 - **프로덕션 파일을 고치지 마라.** 소스·설정·데이터는 읽기만 한다.
@@ -211,6 +225,8 @@ response_path: docs/codex_rescue/<스탬프>_response_<슬러그>.md
 3. 대상 파일 외의 **프로덕션 파일**은 건드리지 마. 검증용 임시 파일은 `docs/codex_rescue/.scratch/<스탬프>/` 안에 만들어라.
 4. 확신이 안 서면 **수정하지 말고** 보고서에 "왜 확신이 안 서는지"를 적어라.
    🔴 이 실행에는 승인을 눌러 줄 사람이 없다(approval_policy=never) — "먼저 물어봐"는 성립하지 않는다.
+5. 원본·현재 동작과 달라지는 **새 제한**(입력 검사·거절 조건·임계값·재시도·차단·형식 제한)은 넣지 마라.
+   필요해 보이면 고치지 말고 보고서 5번에 적어라 — 넣을지는 사용자가 정한다.
 
 ## 보고 — 아래 경로에 저장할 것
     docs/codex_rescue/<스탬프>_response_<슬러그>.md
@@ -223,6 +239,7 @@ response_path: docs/codex_rescue/<스탬프>_response_<슬러그>.md
 2. 무엇을 왜 바꿨나 (before → after)
 3. 빌드·검증 방법
 4. 남은 리스크·확신도
+5. 넣지 않은 새 제한 제안 — 무엇을 · 어디서 · 얼마나 자주 생기는 경우를 막는지(근거). 없으면 "없음"
 ```
 
 In EDIT mode, after the run always check the actual changes yourself with `git diff` and record them in the response file.
@@ -254,6 +271,57 @@ Copy the block for the depth chosen in §2-1 as it is, heading included. In **�
 ## 조사 깊이 — 깊게
 호출 관계와 엣지 케이스까지 따라가라. 대표 사례와 대조군은 원본으로 끝까지 대조해라.
 찾은 결론을 스스로 반증해 보고, 반증에 실패한 것만 확정으로 적어라. 근거는 파일 경로와 줄 번호로 적어라.
+엣지 케이스는 찾아서 **보고만** 해라. 그것을 막는 방어(검사·재시도·거절)는 그 경우가 실제로 얼마나 자주 생기는지
+근거가 있을 때만 제안하고, 그 근거를 함께 적어라.
+```
+
+## 요청 성격 문안 — request nature texts
+
+Copy one block as it is, heading included (see the top of this file for which one).
+
+**막힌 문제 조사**
+```markdown
+## 이 요청의 성격 — 막힌 문제 조사
+나(Claude)는 이 문제에서 막혔다. 너에게 **이 사건을 직접 조사해 달라**고 부탁한다.
+
+이 문서는 사건 개요서지 정답의 범위가 아니다. 내가 정리한 자료 안에서만 답을 찾을 이유가 없다 —
+**나는 이미 그 안에서 답을 못 찾았다.** 같은 자료를 같은 방식으로 읽으면 같은 결론에 도달한다.
+아래에 원본 경로를 적어 두었으니 **직접 열어서 네 방법으로 다시 봐라.**
+
+- **원본이 내 요약과 충돌하면 원본이 이긴다.**
+- 내 가설은 검토 대상일 뿐 **분석의 출발점도 경계도 아니다.**
+- 필요한 계산·정렬·파싱은 직접 실행해라. 산출물은 `docs/codex_rescue/.scratch/<스탬프>/` 에
+  마음껏 만들어라 — 개수·크기 제한 없고 지우지 않아도 된다.
+- 조사는 넓게 해도 되지만, 고치는 안은 **원인을 끊는 데까지만** 내라. 원인과 무관한 방어를 덧붙이지 마라.
+```
+
+**설계 반박**
+```markdown
+## 이 요청의 성격 — 설계 반박
+나(Claude)는 아래 설계안을 세웠고, 실행하기 전에 다른 시선의 반박을 받고 싶다.
+- 할 일: 이 안이 틀리거나 위험한 곳, 더 단순한 길을 찾아라. 원본을 직접 열어 근거로 말해라.
+- 🔴 위 `사용자가 정한 원칙` 안에서 반박해라. 원칙보다 무거운 안(새 서버 코드·재시작·새 계층)은 원칙과 부딪힌다고 밝힐 때만 내라.
+- 드문 경우의 방어는 "얼마나 드문가 · 생기면 무슨 손해인가"를 근거와 함께 적을 때만 제안해라.
+- 안을 통째로 다시 설계하지 마라 — 고칠 곳만 짚어라.
+```
+
+**목록 반증**
+```markdown
+## 이 요청의 성격 — 목록 반증
+나(Claude)는 아래 목록을 원본에서 직접 만들었다. 너는 이 목록에서 **빠진 것과 틀린 것만** 찾아라.
+- 목록에 이미 맞게 있는 항목은 다시 설명하지 마라.
+- 빠지거나 틀린 항목마다 원본 근거(경로·명령·값)를 적어라.
+- 항목의 중요도·우선순위("반드시 옮길 것" 같은 무게)는 매기지 마라 — 사용자가 정한다. 실제로 쓰는 곳이 있는지만 근거로 적어라.
+- 같은 원본을 다시 훑어 새로 나오는 것이 없으면 거기서 멈춰라.
+```
+
+**변경 전 검증**
+```markdown
+## 이 요청의 성격 — 변경 전 검증
+나(Claude)는 아래 변경을 곧 적용한다. 그 전에 이 변경이 **의도한 것만** 바꾸는지 확인해 달라.
+- 할 일: 의도와 다르게 동작이 바뀌는 곳 · 빠뜨린 곳 · 되돌리기 어려운 곳을 원본 근거로 찾아라.
+- 변경 범위를 넓히는 제안(새 검사·방어·리팩터)은 하지 마라. 필요해 보이면 `이 안이 새로 들이는 제한` 칸에 따로만 적어라.
+- 문제가 없으면 "없음"과 본 범위를 적어라.
 ```
 
 ## 형식 검증 문안 — formal verification block (optional)
