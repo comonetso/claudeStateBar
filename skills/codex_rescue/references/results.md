@@ -20,6 +20,7 @@ Then:
    🔴 **New limits are never "adopted" — they are the user's decisions** (2026-12-20 user decision). Anything the proposal adds that changes what the system currently does — an input check, a rejection condition, a threshold, a retry, a block, a format restriction — is business policy, not code quality. Codex lists them under `이 안이 새로 들이는 제한` (EDIT: report item 5), but also read the code itself: limits slip into before/after code unlabelled. When you adopt a block of code, take it **without** those limits — the current or original behaviour stays — and put each one in a fourth group, `사용자 결정`, with one line: what it blocks · how often that case really happens (your evidence, or "unknown") · the loss if it is left out. Never wire one in before the user chooses it. Real case: a Codex answer's input checks (duplicate fields, a number-prefix regex, a 20-digit cap, timestamp conversion) went live inside an "adopted" HTML page; the user had decided only "show a number entry screen when the number is unknown".
    🔴 **Check the weight before you pass it on.** When Codex calls something "must" / "risky" / "move before closing", find where it is really used and how often **yourself** before you raise it as a decision. What you couldn't check, write as `검증 안 함` and don't use it to argue risk. Real case: of the items a full-audit answer marked "must move before closing", a per-minute Apache watchdog was one the user didn't need and a login-shell SDK PATH had zero real users — raising them as-is spent the user's time.
    Codex's `사용자가 정할 것` items go to the user the same way.
+   🔴 **Filter by the user's principles before raising anything.** Hold each point against the request's `사용자가 정한 원칙` and what you know of the user's decisions (memory, CLAUDE.md). A defect in a feature the user decided not to use, or a fix that breaks a principle, is not a defect or an option to put to them — drop it with one line of why. Real case (2026-12-19, another repository): a review called a flaw in automatic account switching a release blocker; the user had stopped using that feature months before, and the receiving Claude raised it as a defect with four options.
 5. If there is no response file, read `.log/<stamp>_events.jsonl` and `_stderr.log` and report the cause to the user.
 6. **`⚠️ partial save arrived` means it isn't finished.** The response frontmatter has `status: partial` and `stop_reason` — `limit` (usage-limit traces) · `interrupted` (stopped by a person or signal — exit 130, or the turn-aborted event in the rollout) · `other` (unknown).
    - Trust only the plan and the confirmed facts; a conclusion section may be half-written
@@ -61,6 +62,10 @@ grep '"type":"item.started"' "$L" | grep -c '<file name or case ID>'
 
 🔴 **Never pass on a response that only says "more measurement is needed".** If sources you can open remain, **open them yourself** — that is the point of this gate.
 
+Two claims need their own check:
+- **"Nothing to fix" / "0 lines".** Name the functions that actually build the flow in question and count them in the response. If they don't appear, Codex didn't look there — the conclusion isn't earned. Real case (another repository): a 110,000-character answer concluding "no change needed" never mentioned the two functions that build the call flow; digging further overturned two such conclusions.
+- **"Reproduced" / "ran it and confirmed".** It needs matching `item.started` commands in the events log. Real case: a review said "confirmed by an isolated reproduction" with zero commands run.
+
 ## 10. End decision — top to bottom; the first matching row decides
 
 🔴 **Don't agonize** over "is there more to ask" — that is what drags the round trips out. Scan the table **in order** and stop at the first matching row.
@@ -85,6 +90,7 @@ Follow-up reasons — only these three:
 
 ⚠️ "Codex agreed with my hypothesis" is not a reason — agreement isn't weakness.
 ⚠️ **One follow-up is the default.** A second or more only with **new information** (a user observation, new logs, a new measurement). Turns don't produce the answer; **new information** does.
+⚠️ **When the findings start growing again, stop and ask.** If the number of points had been falling turn by turn and then rises (a fix from the last turn opened new problems), don't send the next turn — offer the user to narrow the scope or stop, with the counts per turn. Real case (another repository): 4→3→1→1→1 findings, then a one-line fix took it to 3→6 over seven turns. Findings that were worth it came in the first one to three turns; later turns drifted into rare cases.
 ⚠️ **Rare cases don't earn turns.** If the next turn would be about guarding against a rare case (a restart mid-request, a lost DB reply …), stop first and tell the user in one line how rare it really is and what it would cost the business if it happened — then ask. Real case: four turns and about three hours went into guarding such cases; the user said the time itself was the mistake.
 ⚠️ The turn limit of 11 doesn't mean "11 turns will solve it" — it is a hard safety cap taken from a real multi-turn case. The end table decides almost always before it; reaching it signals "this isn't a problem for more Codex calls".
 

@@ -14,6 +14,8 @@ Always include `## 이 요청의 성격 — <…>`: copy exactly one block from 
 
 For 설계 반박 · 목록 반증 · 변경 전 검증, fold the sections that don't fit (계측치와의 대조 · 대표 사례와 대조군 · 완료 게이트 G2·G3) into one `해당 없음` line each.
 
+EDIT requests (and `edit: yes` follow-ups) have `## 정해진 것 — 줄마다 출처`: every decided behaviour carries its source — the user's words, your own judgement, or a Codex recommendation with its response file and section. 🔴 **A new limit (an input check, a rejection condition, a rate or count cap, a threshold, a retry, a block) that came from a Codex recommendation or your own judgement goes in only with the user's confirmation quoted on that line.** Without it, leave it out. Real case (2026-12-20, reported by another repository): a CONSULT answer ranked signup abuse limits as "a condition before opening signup"; Claude wrote "IP 5 per hour, phone 3 per day, 429" into the next EDIT request's "decided" section, Codex built it and it went live — the user hit it while testing signup three months later and had it removed. Codex only ranked it; the decision slot had no place for where a decision came from.
+
 `## 사용자가 정한 원칙` — copy, **verbatim**, the principles and policies the user has set that bear on this job: from this conversation, the project CLAUDE.md and memory (e.g. "keep it simple", "port the legacy as it is", "add no new checks or guards"). Don't paraphrase and don't invent; give the source. None ⇒ one `없음` line. It sits near the top on purpose: Codex anchors on what it reads first, and a request with the user's principles at the top came back with a design of no server code and no restart where the one without them proposed a new server branch and a restart (2026-12-20).
 
 ## readonly (default)
@@ -216,6 +218,10 @@ response_path: docs/codex_rescue/<스탬프>_response_<슬러그>.md
 
 ## 환경 / 문제 / 대상 파일 / 맥락 코드 / 시도했고 실패한 것
 (readonly 템플릿과 동일하게 채운다)
+
+## 정해진 것 — 줄마다 출처
+- <정한 내용> — 출처: <사용자 원문 "…" / Claude 판단 / Codex 권고(응답 파일·절) + 사용자 확인 "…">
+- 🔴 이 칸에 없는 동작은 원본대로 둔다. 여기 적힌 것만 정해진 것이다.
 
 ## 조사 깊이 — <얕게|보통|깊게>     ← readonly 와 같은 문안 (맨 아래 "조사 깊이 문안")
 

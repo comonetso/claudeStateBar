@@ -137,6 +137,17 @@ another turn on a rare case, and recommends deep only for unknown causes, design
 pre-release checks; edge cases found at deep are reported, and guards against them are proposed only with
 evidence of how often they occur.
 
+codex-rescue 1.20.1 (2026-12-20) closes the path such a limit actually took in another project: a signup
+rate limit that a consultation had only ranked as "a condition before opening signup" was written by
+Claude into the next fix request as decided, built and shipped, and the user found it months later while
+testing. Fix requests (and follow-ups that let Codex edit) now give every decided behaviour its source —
+your words, Claude's judgement, or a Codex recommendation — and a new limit from a recommendation goes in
+only with your confirmation quoted. Claude also drops findings that only matter to a feature you decided
+not to use, checks that a "nothing to fix" answer names the code that builds the flow and that a
+"reproduced it" claim has commands behind it, and offers to narrow or stop when the number of findings
+starts growing again between turns. A list check over a whole plan can still run deep, and deep keeps
+"refute your own conclusion", which is where its biggest finds came from.
+
 ## [1.17.2] - 2026-10-22
 
 The workflow, background-task, Codex progress and Codex chat panels are now tabs of one panel, Claude

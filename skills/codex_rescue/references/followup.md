@@ -48,7 +48,7 @@ Write `docs/codex_rescue/<stamp>_followup<N>_<slug>.md`. 🔴 **Use the original
 
 The `## 조사 깊이` section takes the block from request-template.md "조사 깊이 문안". A follow-up has no source table and its gate table sits above, so in **얕게** write `우선 볼 원본: <1~2개>` and `완료 게이트는 이 범위에서 …` (drop "위 표에서" and "아래").
 
-To have Codex edit in this turn (an EDIT, CONSULT or REVIEW case), add one line `edit: yes` to the frontmatter, drop the sentence "너는 파일을 쓰지 않는다" from "## 이 턴의 성격", and write the **target files and expected behaviour** under "## 이번 턴에 묻는 것". Run it only after the user confirms, with `CR_ALLOW_EDIT=1`.
+To have Codex edit in this turn (an EDIT, CONSULT or REVIEW case), add one line `edit: yes` to the frontmatter, drop the sentence "너는 파일을 쓰지 않는다" from "## 이 턴의 성격", and write the **target files and expected behaviour** under "## 이번 턴에 묻는 것". Run it only after the user confirms, with `CR_ALLOW_EDIT=1`. Give each expected behaviour its source as in an EDIT request (request-template.md "정해진 것 — 줄마다 출처") — a new limit from a Codex recommendation or your own judgement needs the user's confirmation quoted, or it stays out.
 
 ```markdown
 ---
