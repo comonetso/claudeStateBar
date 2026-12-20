@@ -95,4 +95,4 @@ After launching, post only this (in the user's language):
 3. The path of the file created (the request, or where the review result will appear)
 4. "Handed to Codex. I'll pick it up and review it automatically when it's done — feel free to give me other work meanwhile."
 
-Don't dump the request into the chat — the file is canonical. After the review, report adopt / hold / reject and the plan.
+Don't dump the request into the chat — the file is canonical. After the review, report adopt / hold / reject and the plan — and any new limit the answer would add (checks, rejections, thresholds, retries, blocks) as a separate user decision, never adopted (results.md §9 step 4).

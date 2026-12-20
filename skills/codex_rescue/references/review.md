@@ -31,7 +31,7 @@
 
 5. **Automatic wake-up (the watcher ends with `send.sh`'s report) → review.** The result is saved to `docs/codex_rescue/<stamp>_response_<slug>.md` (old path: `<stamp>_review_<slug>.md`).
    1. Read it — `## 1. 지적` (priority [P0]–[P3] · location · confidence) and `## 2. 전체 판정`
-   2. **Never edit Codex's text.** Append `## Claude 검토` — adopt / hold / reject for each point, with reasons
+   2. **Never edit Codex's text.** Append `## Claude 검토` — adopt / hold / reject for each point, with reasons. A fix that would add a new limit (a check, rejection, threshold, retry or block) goes to the user as a decision, not adopted (results.md §9 step 4)
    3. 🔴 **Never fix every point automatically.** Reviews mix false positives and matters of taste. If you judge a point false, write the code-based counter-evidence. What to fix is the user's call
    4. If you couldn't confirm a rejection with code, follow up (results.md §10, followup.md) — the same rule as CONSULT
 

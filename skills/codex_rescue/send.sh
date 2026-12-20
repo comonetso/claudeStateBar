@@ -3834,6 +3834,7 @@ if [ "$KIND" = followup ] && [ "$AUTHOR" = codex ]; then
   echo "   2. 🔴 **First see whether Codex corrected your reading.** That is why this mode exists."
   echo "      If it says 'you read X but I meant Y', accept the correction and judge again"
   echo "   3. Append '## Claude 검토 (${FUP_TURN}턴)' below it — adopt / hold / reject + reasons"
+  echo "      🔴 new limits (checks · rejections · thresholds · retries · blocks) are never adopted — list them as '사용자 결정' (references/results.md §9 step 4)"
   echo "   4. **Go down the stop table (references/results.md §10) from the top.** Stop at the first row that matches"
   echo "      · no new information (the same points reshuffled) → **stop.** Asking more will not produce it"
   echo "      · one of the 3 follow-up reasons applies → next follow-up file (limit ${CONSULT_MAX} turns):"
@@ -3883,6 +3884,7 @@ elif [ "$AUTHOR" = codex ] || [ "$AUTHOR" = codex-via-stdout ]; then
   echo "      it may be a failure report such as 'could not read the request'. Then there is nothing to review"
   echo "   2. **Do not edit the Codex text.** Append a '## Claude 검토' section at the end of the file"
   echo "      — adopt / hold / reject with reasons, a code re-check if your hypothesis was rejected, and the plan to apply"
+  echo "      🔴 new limits (checks · rejections · thresholds · retries · blocks) are never adopted — list them as '사용자 결정' (references/results.md §9 step 4)"
   echo "   3. Report the review to the user and let them decide whether to apply it"
 else
   echo "   1. Find the failure cause in the logs and report it to the user"

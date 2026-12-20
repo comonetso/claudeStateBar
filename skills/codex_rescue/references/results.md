@@ -17,6 +17,9 @@ Then:
    **Which model ran:** the report's `ran with` line (this turn's Codex record). `requested` is only what was asked; `ran with : (not checked …)` means the old exec path, where this turn's `turn_context` in the Codex rollout is the record. Never state a model or compare models from `requested` alone. A `⚠️ this turn ran with … but … was requested` line goes to the user.
 3. It is done only after passing the **completion gate** below. Otherwise don't report it as done.
 4. Report the review (adopt / hold / reject, each with its reason, and the plan to apply) and get the user's decision.
+   🔴 **New limits are never "adopted" — they are the user's decisions** (2026-12-20 user decision). Anything the proposal adds that changes what the system currently does — an input check, a rejection condition, a threshold, a retry, a block, a format restriction — is business policy, not code quality. Codex lists them under `이 안이 새로 들이는 제한` (EDIT: report item 5), but also read the code itself: limits slip into before/after code unlabelled. When you adopt a block of code, take it **without** those limits — the current or original behaviour stays — and put each one in a fourth group, `사용자 결정`, with one line: what it blocks · how often that case really happens (your evidence, or "unknown") · the loss if it is left out. Never wire one in before the user chooses it. Real case: a Codex answer's input checks (duplicate fields, a number-prefix regex, a 20-digit cap, timestamp conversion) went live inside an "adopted" HTML page; the user had decided only "show a number entry screen when the number is unknown".
+   🔴 **Check the weight before you pass it on.** When Codex calls something "must" / "risky" / "move before closing", find where it is really used and how often **yourself** before you raise it as a decision. What you couldn't check, write as `검증 안 함` and don't use it to argue risk. Real case: of the items a full-audit answer marked "must move before closing", a per-minute Apache watchdog was one the user didn't need and a login-shell SDK PATH had zero real users — raising them as-is spent the user's time.
+   Codex's `사용자가 정할 것` items go to the user the same way.
 5. If there is no response file, read `.log/<stamp>_events.jsonl` and `_stderr.log` and report the cause to the user.
 6. **`⚠️ partial save arrived` means it isn't finished.** The response frontmatter has `status: partial` and `stop_reason` — `limit` (usage-limit traces) · `interrupted` (stopped by a person or signal — exit 130, or the turn-aborted event in the rollout) · `other` (unknown).
    - Trust only the plan and the confirmed facts; a conclusion section may be half-written
@@ -82,6 +85,7 @@ Follow-up reasons — only these three:
 
 ⚠️ "Codex agreed with my hypothesis" is not a reason — agreement isn't weakness.
 ⚠️ **One follow-up is the default.** A second or more only with **new information** (a user observation, new logs, a new measurement). Turns don't produce the answer; **new information** does.
+⚠️ **Rare cases don't earn turns.** If the next turn would be about guarding against a rare case (a restart mid-request, a lost DB reply …), stop first and tell the user in one line how rare it really is and what it would cost the business if it happened — then ask. Real case: four turns and about three hours went into guarding such cases; the user said the time itself was the mistake.
 ⚠️ The turn limit of 11 doesn't mean "11 turns will solve it" — it is a hard safety cap taken from a real multi-turn case. The end table decides almost always before it; reaching it signals "this isn't a problem for more Codex calls".
 
 ## RESUME — the argument is a request file path
@@ -116,6 +120,7 @@ author: <codex | codex-via-stdout>
 
 ## Claude 검토     ← appended later by you
 - adopt / hold / reject, each with its reason
+- 사용자 결정 — every new limit (§9 step 4), each with what it blocks · how often · the loss if left out. Not applied
 - if Codex rejected your hypothesis, the result of re-checking that with code
 - the actual plan
 ```
