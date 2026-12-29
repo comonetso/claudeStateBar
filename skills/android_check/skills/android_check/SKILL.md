@@ -17,7 +17,7 @@ Run the tool as `python "${CLAUDE_PLUGIN_ROOT}/scripts/android_check.py" <cmd> -
    - No config ⇒ `ac setup` first. It finds adb, the ARTEMIS location (from Claude Code's MCP registration) and a Python with Pillow, writes the private config and shows what it set. It never overwrites an existing config.
    - `blocked` ⇒ relay the `→` fix lines (most are human tasks, §8) and stop.
 2. Several devices ⇒ **ask the user which one** (`--serial`); don't pick.
-3. A test longer than a minute or two ⇒ `ac logwatch start` first. The device keeps only 1–2 minutes of logcat — measured: a whole test's logs were gone when looked for afterwards.
+3. A test longer than a minute or two ⇒ `ac logwatch start` first. The device keeps only 1–2 minutes of logcat — measured: a whole test's logs were gone when looked for afterwards. `start` also deletes collected logs last written more than 7 days ago (never one still being recorded) — copy a log elsewhere if it must be kept.
 4. Before tapping anything that changes data or state, know how you will put it back (§1).
 
 ## 1. 🔴 Hard rules

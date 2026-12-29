@@ -37,7 +37,7 @@ No more debugging by pasted screenshots. Claude Code finds an element on a real 
 
 ## 🔴 Must know (full text in `skills/android_check/SKILL.md`)
 - **Screen mirroring steals every tap** — when Samsung Flow Smart View or Link to Windows lays a black-screen window over the phone, capture works but taps do nothing. Smart View: toolbar "휴대전화 화면" (phone screen) on; Link to Windows: Settings → Phone screen → hide the phone screen while connected: off. `tap --log` reports "touch did not reach the app" right away.
-- A locked phone makes ARTEMIS reject tasks · the device keeps only 1–2 minutes of logcat, so `logwatch start` before long tests · put state back (toggle twice, restore values, `rotate restore`) · never run a second app run over someone's `flutter run`.
+- A locked phone makes ARTEMIS reject tasks · the device keeps only 1–2 minutes of logcat, so `logwatch start` before long tests (it also deletes collected logs last written more than 7 days ago, never one still being recorded) · put state back (toggle twice, restore values, `rotate restore`) · never run a second app run over someone's `flutter run`.
 
 ## Layout
 ```
