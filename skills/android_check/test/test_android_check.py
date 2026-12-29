@@ -606,5 +606,115 @@ class FlowCLI(unittest.TestCase):
             self.cli_run(tmp, returncode=1, stable=True)
 
 
+class LogwatchPrune(unittest.TestCase):
+    OLD, OTHER, RECENT = ("20261201-000000-phone_a_5555.log", "20261201-000000-phone_b_5555.log",
+                          "20261225-000000-phone_a_5555.log")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp, self.folder = tmp.name, os.path.join(tmp.name, "logwatch")
+        os.makedirs(self.folder)
+        self.add(self.OLD, 8)
+        self.add(self.OTHER, 8)
+        self.add(self.RECENT, 6.9)
+
+    def add(self, name, days_ago):
+        path = os.path.join(self.folder, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("log")
+        when = ac.time.time() - days_ago * 86400
+        os.utime(path, (when, when))
+        return path
+
+    def state(self, phone, text):
+        with open(os.path.join(self.folder, phone + ".json"), "w", encoding="utf-8") as f:
+            f.write(text if isinstance(text, str) else json.dumps(text))
+
+    def left(self):
+        return sorted(n for n in os.listdir(self.folder) if n.endswith(".log"))
+
+    def run_cmd(self, arg, alive=(), serial="phone.a:5555"):
+        ctx = fake_ctx(self.tmp, arg, since=None, errors=False, tail=None)
+        ctx.serial, ctx.adb_bin = serial, "fake-adb"
+        out = io.StringIO()
+        with patch.object(ac, "pid_alive", side_effect=lambda pid: pid in alive), \
+                patch.object(ac, "kill"), \
+                patch.object(ac.subprocess, "Popen", return_value=SimpleNamespace(pid=77)) as popen, \
+                contextlib.redirect_stdout(out):
+            ac.cmd_logwatch(ctx)
+        self.started = popen.called
+        if popen.called:
+            popen.call_args.kwargs["stdout"].close()  # 진짜 adb 대신 — 열어 두면 Windows 가 임시 폴더를 못 지운다
+        return out.getvalue()
+
+    def test_start_removes_only_logs_older_than_seven_days(self):
+        out = self.run_cmd("start")
+        self.assertIn("7일 지난 로그 2개", out)
+        self.assertTrue(self.started)
+        self.assertEqual(len(self.left()), 2)  # 6.9일 된 것 + 방금 시작한 것
+        self.assertIn(self.RECENT, self.left())
+
+    def test_start_prunes_even_when_already_recording(self):
+        self.state("phone_a_5555", {"pid": 5, "file": os.path.join(self.folder, self.RECENT)})
+        self.assertIn("이미 돌고 있습니다", self.run_cmd("start", alive=[5]))
+        self.assertFalse(self.started)
+        self.assertEqual(self.left(), [self.RECENT])
+
+    def test_recording_log_kept_when_path_is_written_through_another_account_folder(self):
+        # 실제 상태 파일 모양: 앞은 / 뒤는 \\, 계정 폴더 이름도 다르다. 다른 폰의 수집도 지킨다
+        self.state("phone_b_5555", {"pid": 6, "file": "C:/Users/u/.claude-hrg/data\\logwatch\\" + self.OTHER})
+        self.run_cmd("start", alive=[6])
+        self.assertIn(self.OTHER, self.left())
+        self.assertNotIn(self.OLD, self.left())
+
+    def test_finished_recording_is_removed_but_its_state_file_stays(self):
+        self.state("phone_b_5555", {"pid": 6, "file": os.path.join(self.folder, self.OTHER)})
+        self.run_cmd("start")
+        self.assertNotIn(self.OTHER, self.left())
+        self.assertTrue(os.path.exists(os.path.join(self.folder, "phone_b_5555.json")))
+
+    def test_unreadable_state_keeps_that_phones_logs(self):
+        for text in ("{broken", "[]", '{"pid": 6}', '{"pid": 6, "file": null}'):
+            with self.subTest(text):
+                self.add(self.OLD, 8)
+                self.state("phone_b_5555", text)
+                self.run_cmd("start")
+                self.assertIn(self.OTHER, self.left())
+                self.assertNotIn(self.OLD, self.left())
+
+    def test_other_files_are_never_touched(self):
+        kept = [self.add(n, 30) for n in ("notes.log", "20261201-000000-phone_a_5555.log.txt", "x20261201-000000-a.log",
+                                          os.path.join("sub", self.OLD), os.path.join("..", "apps", self.OLD))]
+        self.run_cmd("start")
+        for path in kept:
+            self.assertTrue(os.path.exists(path), path)
+
+    def test_file_that_cannot_be_removed_does_not_stop_the_rest(self):
+        real = os.remove
+
+        def remove(path):
+            if path.endswith(self.OLD):
+                raise PermissionError(path)
+            real(path)
+        with patch.object(ac.os, "remove", side_effect=remove):
+            self.assertIn("7일 지난 로그 1개", self.run_cmd("start"))
+        self.assertIn(self.OLD, self.left())
+        self.assertNotIn(self.OTHER, self.left())
+
+    def test_stop_and_status_remove_nothing(self):
+        self.state("phone_a_5555", {"pid": 5, "file": os.path.join(self.folder, self.RECENT)})
+        self.run_cmd("stop")
+        json.loads(self.run_cmd("status"))
+        self.assertEqual(len(self.left()), 3)
+
+    def test_read_says_when_the_last_log_is_gone(self):
+        self.state("phone_a_5555", {"pid": 5, "file": os.path.join(self.folder, "gone.log")})
+        with self.assertRaises(SystemExit) as stop:
+            self.run_cmd("read")
+        self.assertIn("마지막 수집 파일이 없습니다", str(stop.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

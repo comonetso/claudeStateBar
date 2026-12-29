@@ -12,6 +12,7 @@ Flutter 앱(Semantics → content-desc)과 네이티브 앱(text · resource-id 
   screenshot <파일>
     opts: --measure(반응 시간) --log --package P(그 사이 앱 로그·오류) --shot F(동작 뒤 캡처)
   logwatch start|stop|status|read [--package P] [--errors] [--since "MM-DD hh:mm:ss"] [--tail N]
+                                start 는 마지막으로 쓰인 지 7일 지난 수집 파일도 지운다(수집 중인 것은 남김)
   app register --package P --type flutter|native --project-dir D [--run-args ...] [--install-task T]
   app start|reload|restart|stop|status|log --package P
   flow save <이름> --session <ARTEMIS trace_id> [--keep-all]   ARTEMIS 가 찾은 길을 단계 목록으로 굳힌다
@@ -51,6 +52,8 @@ ERROR_PATTERN = re.compile(
 )
 # 오류는 아니지만 화면이 멈칫한 흔적 — 반응이 느릴 때 원인 짚기용(2026-10-04: 메뉴 첫 열기 1.5초 = Skipped 67 frames)
 WARN_PATTERN = re.compile(r"Skipped \d+ frames|Davey! duration|Long monitor contention|Slow (Looper|operation|dispatch)|GC freed .* paused [0-9]{3,}ms")
+LOGWATCH_KEEP_DAYS = 7  # 마지막으로 쓰인 지 이만큼 지난 수집 파일은 `logwatch start` 때 지운다(석 달에 11GB 쌓임, 2026-12-29)
+LOGWATCH_FILE = re.compile(r"\d{8}-\d{6}-[A-Za-z0-9_]+\.log")  # cmd_logwatch 가 만드는 이름만 지울 대상
 MIN_CHANGE = 48  # 이보다 작은 변화(점멸 표시등 등)는 반응으로 치지 않는다
 
 
@@ -281,12 +284,49 @@ def logwatch_state(ctx):
     return os.path.join(ctx.data_dir, "logwatch", f"{re.sub(r'[^A-Za-z0-9]', '_', ctx.serial)}.json")
 
 
+def prune_logwatch(folder):
+    """마지막으로 쓰인 지 LOGWATCH_KEEP_DAYS 일이 지난 수집 파일을 지운다 — (지운 개수, 바이트).
+    수집 중인 파일은 남긴다. 상태 파일의 경로는 계정 폴더(.claude·.claude-hrg …)마다 글자가 달라도
+    같은 폴더일 수 있어 파일 이름으로 비교한다."""
+    recording, unreadable = set(), []
+    names = os.listdir(folder)
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                info = json.load(f)
+            pid, log = info["pid"], re.split(r"[\\/]", info["file"])[-1]
+        except (OSError, ValueError, KeyError, TypeError):
+            unreadable.append(f"-{name[:-5]}.log")  # 무엇을 수집 중인지 모르니 그 폰의 로그는 모두 남긴다
+            continue
+        if pid_alive(pid):
+            recording.add(log)
+    limit, count, size = time.time() - LOGWATCH_KEEP_DAYS * 86400, 0, 0
+    for name in names:
+        if not LOGWATCH_FILE.fullmatch(name) or name in recording or name.endswith(tuple(unreadable)):
+            continue
+        path = os.path.join(folder, name)
+        try:
+            stat = os.stat(path)
+            if stat.st_mtime >= limit:
+                continue
+            os.remove(path)
+        except OSError:  # 다른 프로그램이 열고 있거나 이미 없는 파일
+            continue
+        count, size = count + 1, size + stat.st_size
+    return count, size
+
+
 def cmd_logwatch(ctx):
     a, st = ctx.a, logwatch_state(ctx)
     os.makedirs(os.path.dirname(st), exist_ok=True)
     info = json.load(open(st, encoding="utf-8")) if os.path.exists(st) else None
     alive = info and pid_alive(info["pid"])
     if a.arg == "start":
+        count, size = prune_logwatch(os.path.dirname(st))
+        if count:
+            print(f"{LOGWATCH_KEEP_DAYS}일 지난 로그 {count}개({size / 1048576:.0f}MB)를 지웠습니다.")
         if alive:
             return print(f"수집기가 이미 돌고 있습니다: {info['file']}")
         path = os.path.join(os.path.dirname(st), time.strftime("%Y%m%d-%H%M%S") + f"-{os.path.basename(st)[:-5]}.log")
@@ -304,6 +344,8 @@ def cmd_logwatch(ctx):
     if a.arg == "read":
         if not info:
             sys.exit("수집기를 켠 적이 없습니다. `logwatch start` 부터.")
+        if not os.path.exists(info["file"]):
+            sys.exit(f"마지막 수집 파일이 없습니다({LOGWATCH_KEEP_DAYS}일이 지나 지워졌을 수 있습니다): {info['file']}")
         lines = open(info["file"], encoding="utf-8", errors="replace").read().splitlines()
         if a.since:
             lines = [l for l in lines if l[:18] >= a.since]
