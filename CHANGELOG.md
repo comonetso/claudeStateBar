@@ -148,6 +148,15 @@ not to use, checks that a "nothing to fix" answer names the code that builds the
 starts growing again between turns. A list check over a whole plan can still run deep, and deep keeps
 "refute your own conclusion", which is where its biggest finds came from.
 
+android-check 0.2.1 (2026-12-29) stops collected device logs from filling the disk. `logwatch start`
+writes a new logcat file every time and nothing ever removed the old ones; in three months they had
+grown to about 11 GB. `logwatch start` now also deletes the collected logs in that folder last written
+more than 7 days ago and says how many it removed. A log that is still being recorded is kept, for any
+connected device, and so are all logs of a device whose state file cannot be read; only files with the
+names `logwatch` gives are touched. `logwatch read` now says that the last collected file is gone
+instead of ending in a traceback. The size of a single log is still not limited, so stop a collector
+you no longer need with `logwatch stop`.
+
 ## [1.17.2] - 2026-10-22
 
 The workflow, background-task, Codex progress and Codex chat panels are now tabs of one panel, Claude
