@@ -10,7 +10,9 @@ const __bcCp = await import('node:child_process');
 try { await listTaskSpaces(); } catch { /* the script's own first browser call will report it */ }
 
 // Every script runs in one long-lived Node process inside ego (same pid across runs, measured 2026-11-02), so killing
-// the ego-browser client at a time limit does NOT stop it: it kept running and kept its space open. A script therefore
+// the ego-browser client at a time limit did NOT stop it: it kept running and kept its space open. Since ego 0.6.6.28 it
+// stops at once, still leaving its space open, and a call killed on a server does not reach the PC (measured 2026-12-30).
+// A script therefore
 // checks its own limit before every browser call and stops itself there; closing the space is never cut short.
 const __bcT0 = Date.now();
 let __bcClosing = false;
@@ -280,8 +282,8 @@ const bc = {
   /**
    * A capture that also works while the ego window is minimized or closed with X:
    * 1. page.screenshot — works while minimized since ego 0.6.3.12 (0.1 s, measured 2026-11-21 on 0.6.3.17; before,
-   *    chrome.dll refused it: "Cannot capture a screenshot while the window is minimized"), and still times out in a
-   *    never-painted hidden window (every ego window closed with X);
+   *    chrome.dll refused it: "Cannot capture a screenshot while the window is minimized"), and since 0.6.6.28 also in
+   *    a hidden window (every ego window closed with X — before, it timed out there);
    * 2. screencast — keeps painting while minimized; the frame after a short wait is used, because the first frame can
    *    be the one painted before the latest change (measured 2026-10-21) — see bc.__cast for frames ego no longer lets
    *    us ack;
