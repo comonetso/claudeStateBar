@@ -157,6 +157,18 @@ names `logwatch` gives are touched. `logwatch read` now says that the last colle
 instead of ending in a traceback. The size of a single log is still not limited, so stop a collector
 you no longer need with `logwatch stop`.
 
+browser-check 0.2.7 (2026-12-30) recovers by itself when ego stops answering, and closes what a script
+leaves behind. The PC relay now tells a stuck ego from a slow page: while ego is stuck, new runs are sent
+back at once with `stalled` instead of piling up, it checks again every minute, and after recovery it
+closes only the task spaces opened while ego was stuck. Restarting ego could stop halfway, before it
+reached the forced close, because an ordinary line from Windows' `taskkill` was taken as an error; that
+is fixed. The closing step now cancels a leftover alert or confirm box first, which had kept a space open.
+A result that held one of two rare line-separator characters (U+2028, U+2029) was lost and now arrives.
+Captures and hints follow ego lite 0.6.3.12 and later, which refuses the acknowledgement of screencast
+frames. The notes match ego lite 0.6.6.28: a capture with every ego window closed takes 0.1 s, a script
+stops at once when its process on the PC ends, and a run stopped on a server still runs on. If a server
+uses your PC's ego, run `browser-check relay install` on the PC again to get the new relay.
+
 ## [1.17.2] - 2026-10-22
 
 The workflow, background-task, Codex progress and Codex chat panels are now tabs of one panel, Claude
